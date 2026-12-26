@@ -1,0 +1,29 @@
+# dostavabuketa.com
+
+Statični web bez ovisnosti, isti način rada kao dostavaborova. Jedina poslužiteljska funkcija je `api/narudzba.mjs` (Stripe Checkout).
+
+- `npm run build` gradi `dist/` i pada ako ima mrtvih poveznica, dvostrukih naslova ili predugih opisa
+- `npm test` provjerava rokove dostave, cijene i narudžbu
+- `npm run provjera` ispisuje što još nedostaje prije objave
+
+| Što mijenjaš | Gdje |
+|---|---|
+| Telefon, podaci tvrtke, Google oznake, rokovi, zatvoreni dani | `src/config.mjs` |
+| Buketi, cijene, dodaci | `src/products.mjs` |
+| Tekstovi četvrti, kvartova i bolnica | `src/places.mjs` |
+| Prigode, ulazne stranice, savjeti | `src/content.mjs` |
+| Uvjeti, privatnost, pitanja | `src/info.mjs` |
+
+## Objava na Vercelu
+1. Uvezi repozitorij i postavi varijablu `STRIPE_SECRET_KEY`.
+2. Dovrši popis iz `npm run provjera`, napravi probnu narudžbu.
+3. Postavi `SITE.live = true`. Do tada je cijeli web označen `noindex`.
+
+## Sljedeći val kvartova
+Upiši tekst kvarta u `Q` u `src/places.mjs` i stranica se sama pojavi. `VAL=2` gradi sve kvartove odjednom, ali oni bez vlastitog teksta dobiju tekst četvrti, što Google može ocijeniti kao kopije.
+
+## Fotografije
+Spremi ih kao `public/foto/<slug>.jpg` (omjer 4:5) i postavi `SITE.photos = true`.
+
+## Cjenik
+Gradnja radi `/cjenik.csv` i datirani CSV. Kad promijeniš cijenu, objavi do 11 h istog dana, a stari CSV iz `dist/cjenici` spremi u `public/cjenici/` na 15 dana. Sidrena cijena sada je jednaka trenutačnoj: pri prvoj promjeni cijene dodaj proizvodu staru vrijednost.
