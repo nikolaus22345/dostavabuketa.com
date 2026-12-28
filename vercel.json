@@ -5,11 +5,20 @@
   "trailingSlash": false,
   "headers": [
     {
-      "source": "/(fonts|img|jpg|foto)/(.*)",
+      "source": "/(fonts|foto)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=2592000"
+        }
+      ]
+    },
+    {
+      "source": "/(style.css|app.js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
         }
       ]
     },
@@ -38,6 +47,17 @@
         {
           "type": "host",
           "value": "www.dostavabuketa.com"
+        }
+      ],
+      "destination": "https://dostavabuketa.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "dostavabuketacom.vercel.app"
         }
       ],
       "destination": "https://dostavabuketa.com/:path*",

@@ -1,4 +1,4 @@
-const nema = s => s || '<em>podatak se upisuje prije objave</em>';
+const nema = s => s || '<em>uskoro</em>';
 export const INFO = ({ SITE, DELIVERY, csvName, PRODUCTS, eur, esc }) => {
   const tvrtka = `<ul class="ul"><li>Naziv: ${nema(SITE.company)}</li><li>Sjedište: ${nema(SITE.address)}</li><li>OIB: ${nema(SITE.oib)}</li><li>Registar: ${nema(SITE.register)}</li><li>IBAN: ${nema(SITE.iban)}</li><li>Telefon: ${SITE.phone}</li><li>E-mail: ${nema(SITE.email)}</li></ul>`;
   const d = SITE.introduced.split('-').reverse().map(Number).join('. ') + '.';

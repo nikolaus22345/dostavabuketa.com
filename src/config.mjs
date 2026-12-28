@@ -1,6 +1,6 @@
 // SVE poslovne postavke na jednom mjestu. null = još nije upisano; `npm run provjera` ispisuje što nedostaje.
 export const SITE = {
-  live: false,                       // false = tražilice ne indeksiraju web. Prebaci na true na dan objave.
+  live: true,                        // true = index, follow. false = cijeli web na noindex.
   domain: 'https://dostavabuketa.com',
   name: 'Dostava buketa',
   phone: '097 601 9558', phoneHref: '+385976019558', whatsapp: '385976019558', // broj s dostavaborova.com.hr
@@ -10,7 +10,7 @@ export const SITE = {
   gtag: null, adsPurchase: null,     // npr. 'AW-123456789' i 'AW-123456789/AbCdEf'
   searchConsole: null,
   introduced: '2027-01-18',          // datum uvođenja cijena, uz sidrenu cijenu
-  photos: 'primjer',                 // tuđe CC BY fotografije iz public/foto/primjer. true kad u public/foto/<slug>.jpg stoje slike pravih buketa (4:5)
+  photos: 'primjer',                 // tuđe CC BY fotografije iz public/foto/primjer. CC BY traži stranicu /fotografije. true kad u public/foto/<slug>.jpg stoje slike pravih buketa (4:5)
 };
 export const DELIVERY = {
   sunday: true,                      // potvrditi s knjigovođom prije objave
