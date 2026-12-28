@@ -48,7 +48,7 @@ function initOrder() {
     for (const x of sebi() ? ['p'] : ['p', 'n']) { const lose = neispravno(osoba(x)); for (const k of ['ulica', 'broj', 'kat', 'ime', 'tel']) { const el = E[x + k], m = lose.includes(k) ? T.e[k] : k === 'ulica' && lose.includes('izvan') ? (x === 'n' ? T.e.izvanN : T.e.izvan) : ''; $('#e-' + x + k).textContent = m; if (m) { el.setAttribute('aria-invalid', 'true'); first ??= el; } else el.removeAttribute('aria-invalid'); } }
     if (E.zelikart.checked && !E.kartica.value.trim()) { $('#e-kartica').textContent = T.e.kartica; E.kartica.setAttribute('aria-invalid', 'true'); first ??= E.kartica; }
     if (first) { first.focus(); return; }
-    const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), kartica: E.zelikart.checked ? E.kartica.value.trim() : '', web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ishod = 'nije';
+    const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), anon: !sebi() && E.anon.checked, kartica: E.zelikart.checked ? E.kartica.value.trim() : '', web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ishod = 'nije';
     const post = async (url, x, ms) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(x), keepalive: true, signal: AbortSignal.timeout?.(ms) }); return r.ok || r.status === 504 ? r.json() : null; };
     // FormSubmit vraća 200 i kad ne pošalje, pa vrijedi samo success: "true". Odgovara i dulje od minute, pa kupac dotad vidi da slanje traje,
     // a kad odgovor ne stigne, ne tvrdimo ni da je narudžba poslana ni da nije.
@@ -61,7 +61,7 @@ function initOrder() {
     track('purchase', { transaction_id: id, currency: 'EUR', value: cijena(), items: [{ item_id: s.slug, item_name: q.n.hr, price: cijenaB, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: cijena(), currency: 'EUR', transaction_id: id }); store.set({ slug: null }); }
   // Ako e-mail ne prođe, kupac to vidi i istu narudžbu može poslati preko WhatsAppa.
   function rezerva(o, nejasno) { const w = T.w, tkoJe = x => `${x.ime}, ${x.ulica} ${x.broj}, ${x.kat || w.kuca}, ${x.tel}`;
-    const t = [`${w.nova} ${br}`, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena())}, ${T.gotovina}`, `${o.n ? w.prima : w.sebi}: ${tkoJe(o.p)}`, o.n && `${w.novac}: ${tkoJe(o.n)}`, `${w.kartica}: ${o.kartica || `(${w.prazna})`}`].filter(Boolean).join('\n');
+    const t = [`${w.nova} ${br}`, o.anon && w.anon, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena())}, ${T.gotovina}`, `${o.n ? w.prima : w.sebi}: ${tkoJe(o.p)}`, o.n && `${w.novac}: ${tkoJe(o.n)}`, `${w.kartica}: ${o.kartica || `(${w.prazna})`}`].filter(Boolean).join('\n');
     const el = kraj(nejasno ? T.nejasno : T.nije, nejasno ? T.nejasno2 : T.nije2); $('.hitno', el).hidden = true; $('pre', el).textContent = t; $('.cta .btn', el).href = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; }
 }
 
