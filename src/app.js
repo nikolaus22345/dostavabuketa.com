@@ -49,13 +49,12 @@ function initOrder() {
     if (E.zelikart.checked && !E.kartica.value.trim()) { $('#e-kartica').textContent = T.e.kartica; E.kartica.setAttribute('aria-invalid', 'true'); first ??= E.kartica; }
     if (first) { first.focus(); return; }
     const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), anon: !sebi() && E.anon.checked, kartica: E.zelikart.checked ? E.kartica.value.trim() : '', web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ishod = 'nije';
-    const post = async (url, x, ms) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(x), keepalive: true, signal: AbortSignal.timeout?.(ms) }); return r.ok || r.status === 504 ? r.json() : null; };
-    // FormSubmit vraća 200 i kad ne pošalje, pa vrijedi samo success: "true". Odgovara i dulje od minute, pa kupac dotad vidi da slanje traje,
-    // a kad odgovor ne stigne, ne tvrdimo ni da je narudžba poslana ni da nije.
-    try { const j = await post('/api/narudzba', o, 30000); if (j?.ok === true) ishod = 'da'; else if (j?.greska === 'nejasno') ishod = 'mozda'; else if (j?.alias) { ishod = 'mozda'; salje(); const r = await post('https://formsubmit.co/ajax/' + j.alias, j.polja, 180000); ishod = String(r?.success) === 'true' ? 'da' : 'nije'; } } catch {}
+    // Ako odgovor ne stigne, ne tvrdimo ni da je narudžba poslana ni da nije.
+    addEventListener('beforeunload', cuvaj); salje();
+    try { const r = await fetch('/api/narudzba', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o), keepalive: true, signal: AbortSignal.timeout?.(35000) }); ishod = r.ok && (await r.json()).ok === true ? 'da' : r.status === 504 ? 'mozda' : 'nije'; } catch { ishod = 'mozda'; }
     removeEventListener('beforeunload', cuvaj); ishod === 'da' ? zaprimljeno(o) : rezerva(o, ishod === 'mozda'); };
   const cuvaj = e => e.preventDefault(), br = id.slice(0, 6).toUpperCase();
-  function salje() { const el = kraj(T.saljemo, T.saljemo2); el.classList.add('salje'); for (const x of ['pre', '.cta', '.hitno']) $(x, el).hidden = true; addEventListener('beforeunload', cuvaj); store.set({ slug: null }); }
+  function salje() { const el = kraj(T.saljemo, T.saljemo2); el.classList.add('salje'); for (const x of ['pre', '.cta', '.hitno']) $(x, el).hidden = true; }
   const kraj = (h, p) => { const el = $('.gotovo'); el.classList.remove('salje'); for (const x of ['pre', '.cta', '.hitno']) $(x, el).hidden = false; $('.ord').hidden = true; el.hidden = false; $('h1', el).textContent = h; $('.opis', el).textContent = p; scrollTo(0, 0); $('h1', el).focus(); return el; };
   function zaprimljeno(o) { const el = kraj(T.primljeno, T.primljeno2.replace('#', (o.n || o.p).tel).replace('%', br)); $('pre', el).hidden = true; $('.cta', el).hidden = true;
     track('purchase', { transaction_id: id, currency: 'EUR', value: cijena(), items: [{ item_id: s.slug, item_name: q.n.hr, price: cijenaB, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: cijena(), currency: 'EUR', transaction_id: id }); store.set({ slug: null }); }
