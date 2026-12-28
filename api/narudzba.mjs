@@ -1,12 +1,13 @@
-// Provjerava narudžbu s weba i vraća sadržaj e-maila, koji preglednik kupca šalje FormSubmitu (poslužitelje FormSubmit odbija).
-// Varijabla okruženja FORMSUBMIT_ALIAS je zamjenski naziv iz FormSubmita, nikad sama adresa, jer je vidi preglednik.
-// Ako su postavljeni RESEND_API_KEY i NARUDZBE_EMAIL, e-mail umjesto toga šalje poslužitelj preko Resenda.
+// Provjerava narudžbu s weba i šalje je e-mailom preko Google Apps Scripta (scripts/narudzbe.gs), čija je adresa u varijabli okruženja NARUDZBE_URL.
+// Dok nje nema, vraća sadržaj koji preglednik kupca šalje FormSubmitu. Tada FORMSUBMIT_ALIAS mora biti zamjenski naziv, nikad sama adresa.
 import { bySlug } from '../src/products.mjs';
 import { DELIVERY } from '../src/config.mjs';
 import { zgNow, dow, dostavlja, inSeason, neispravno } from '../src/rules.mjs';
 
 const cut = (v, n) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
 const osoba = o => ({ ulica: cut(o?.ulica, 100), broj: cut(o?.broj, 15), kat: cut(o?.kat, 80), kuca: o?.kuca === true, ime: cut(o?.ime, 80), tel: cut(o?.tel, 30) });
+// Kratki broj koji vide i kupac i trgovina, pa se ista narudžba prepozna ako stigne dvaput.
+const brojNarudzbe = id => (/^[\w-]{8,64}$/.test(id) ? id.slice(0, 6).toUpperCase() : '');
 const DANI = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
 
 export function check(o, now = zgNow()) {
@@ -16,31 +17,34 @@ export function check(o, now = zgNow()) {
   if (!['ja', 'drugi'].includes(o.kome)) return { greska: 'kome' };
   const prima = osoba(o.p), placa = o.kome === 'ja' ? null : osoba(o.n), lose = [...neispravno(prima), ...(placa ? neispravno(placa) : [])];
   if (lose.length) return { greska: lose[0] };
-  return { buket: `${p.name}, ${s[0]}`, cijena: s[1], datum: o.datum, danas: o.datum === now.iso, prima, placa, kartica: String(o.kartica ?? '').trim().slice(0, 200), engleski: o.jezik === 'en' };
+  return { buket: `${p.name}, ${s[0]}`, cijena: s[1], datum: o.datum, danas: o.datum === now.iso, prima, placa, kartica: String(o.kartica ?? '').trim().slice(0, 200), engleski: o.jezik === 'en', br: brojNarudzbe(o.id) };
 }
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export function poruka(v) {
-  const [, m, d] = v.datum.split('-').map(Number), dan = `${v.danas ? 'DANAS, ' : ''}${DANI[dow(v.datum)]} ${d}. ${m}.`, adresa = x => `${x.ulica} ${x.broj}, ${x.kat || 'kuća ili hotel, bez ulaza i kata'}`;
-  const red = [['Buket', v.buket], ['Dostava', dan], ['Naplatiti', `${v.cijena} € gotovinom`],
-    ...(v.placa ? [['1. Po novac kod', v.placa.ime], ['Adresa za novac', adresa(v.placa)], ['Telefon naručitelja', v.placa.tel], ['2. Buket prima', v.prima.ime], ['Adresa za buket', adresa(v.prima)], ['Telefon primatelja', v.prima.tel]] : [['Naručuje za sebe', v.prima.ime], ['Adresa', adresa(v.prima)], ['Telefon', v.prima.tel]]),
-    ['Poruka na kartici', v.kartica || '(prazna)'], ...(v.engleski ? [['Jezik', 'naručeno na engleskoj stranici']] : [])];
-  return { polja: Object.fromEntries(red), subject: `Narudžba: ${v.buket}, ${dan} ${(v.placa || v.prima).ime}`, text: red.map(([k, x]) => `${k}: ${x}`).join('\n'),
-    html: `<table cellpadding="8" style="font:16px/1.5 Arial,sans-serif;border-collapse:collapse">${red.map(([k, x]) => `<tr style="border-bottom:1px solid #ddd"><td style="color:#555;vertical-align:top">${k}</td><td>${k.startsWith('Telefon') ? `<a href="tel:${x.replace(/[^\d+]/g, '')}">${esc(x)}</a>` : `<b>${esc(x).replace(/\n/g, '<br>')}</b>`}</td></tr>`).join('')}</table>` };
+  const [, m, d] = v.datum.split('-').map(Number), dan = `${v.danas ? 'DANAS, ' : ''}${DANI[dow(v.datum)]} ${d}. ${m}.`
+  const podaci = (x, t) => [['ime i prezime', x.ime], ['telefon', x.tel], ['ulica', x.ulica], ['kućni broj', x.broj], ['ulaz ili kat', x.kat || 'nema, kuća ili hotel']].map(([k, y]) => [`${t}: ${k}`, y]);
+  const red = [...(v.br ? [['Broj narudžbe', v.br]] : []), ['Buket', v.buket], ['Dostava', dan], ['Naplatiti gotovinom', `${v.cijena} €`], ['Gdje naplatiti', v.placa ? 'kod naručitelja, prije dostave' : 'kod kupca, pri dostavi'],
+    ...(v.placa ? [...podaci(v.placa, 'NARUČITELJ (po novac)'), ...podaci(v.prima, 'PRIMATELJ (buket)')] : podaci(v.prima, 'KUPAC (naručuje za sebe)')),
+    ['Poruka na kartici', v.kartica || '(prazna)'], ...(v.engleski ? [['Jezik', 'naručeno na engleskoj stranici']] : []), ['Stiglo s', 'dostavabuketa.com']];
+  return { polja: Object.fromEntries(red), subject: `Nova narudžba${v.br ? ' ' + v.br : ''}: ${v.buket}, ${v.cijena} €, ${dan} ${(v.placa || v.prima).ime}`, text: red.map(([k, x]) => `${k}: ${x}`).join('\n'),
+    html: `<table cellpadding="8" style="font:16px/1.5 Arial,sans-serif;border-collapse:collapse">${red.map(([k, x]) => `<tr style="border-bottom:1px solid #ddd"><td style="color:#555;vertical-align:top">${k}</td><td>${k.endsWith(': telefon') ? `<a href="tel:${x.replace(/[^\d+]/g, '')}">${esc(x)}</a>` : `<b>${esc(x).replace(/\n/g, '<br>')}</b>`}</td></tr>`).join('')}</table>` };
 }
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ greska: 'metoda' });
   const o = req.body && typeof req.body === 'object' ? req.body : {};
   if (o.web) return res.status(400).json({ greska: 'robot' }); // skriveno polje popunjavaju samo roboti
   const v = check(o); if (v.greska) return res.status(400).json(v);
-  const { FORMSUBMIT_ALIAS: alias, RESEND_API_KEY: key, NARUDZBE_EMAIL: to } = process.env, m = poruka(v);
-  if (key && to) {
-    try { await resend(key, to, m, o.id); } catch (e) { console.error('narudžba nije poslana:', e.message); return res.status(502).json({ greska: 'slanje' }); }
-    return res.status(200).json({ ok: true });
+  const { NARUDZBE_URL: url, FORMSUBMIT_ALIAS: alias } = process.env, m = poruka(v);
+  if (url) {
+    try { await posalji(url, { id: String(o.id ?? ''), subject: m.subject, text: m.text, html: m.html }); return res.status(200).json({ ok: true }); }
+    catch (e) { console.error('narudžba nije potvrđena:', e.name, e.message); return e.odbijeno ? res.status(502).json({ greska: 'slanje' }) : res.status(504).json({ greska: 'nejasno' }); }
   }
-  if (!/^[\w-]{8,}$/.test(alias || '')) { console.error('narudžba: nedostaje FORMSUBMIT_ALIAS'); return res.status(503).json({ greska: 'postavke' }); }
+  if (!/^[\w-]{8,}$/.test(alias || '')) { console.error('narudžba: nedostaje NARUDZBE_URL'); return res.status(503).json({ greska: 'postavke' }); }
   res.status(200).json({ alias, polja: { ...m.polja, _subject: m.subject, _template: 'table', _captcha: 'false' } });
 }
-async function resend(key, to, m, id) {
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', ...(/^[\w-]{8,64}$/.test(id) ? { 'Idempotency-Key': id } : {}) }, body: JSON.stringify({ from: process.env.NARUDZBE_OD || 'Dostava buketa <onboarding@resend.dev>', to: [to], subject: m.subject, text: m.text, html: m.html }), signal: AbortSignal.timeout(9000) });
-  if (!r.ok) throw new Error('Resend ' + r.status);
+// Skripta istu narudžbu (isti id) šalje samo jednom.
+async function posalji(url, x) {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x), signal: AbortSignal.timeout(25000) });
+  const j = r.ok ? await r.json().catch(() => null) : null;
+  if (j?.ok !== true) throw Object.assign(new Error(`Apps Script ${r.status}`), { odbijeno: j?.ok === false || r.status >= 400 });
 }

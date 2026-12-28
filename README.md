@@ -1,6 +1,6 @@
 # dostavabuketa.com
 
-Statični web bez ovisnosti, isti način rada kao dostavaborova. Narudžbu prima `api/narudzba.mjs` i šalje je e-mailom preko FormSubmita čiji je zamjenski naziv u varijabli `FORMSUBMIT_ALIAS` na Vercelu. Za prelazak na Resend treba dodati `RESEND_API_KEY` uz postojeći `NARUDZBE_EMAIL` i promijeniti pravila privatnosti. Ako slanje ne uspije, kupac dobije WhatsApp kao rezervu.
+Statični web bez ovisnosti, isti način rada kao dostavaborova. Narudžbu prima `api/narudzba.mjs` i šalje je e-mailom preko skripte `scripts/narudzbe.gs` na Google računu trgovine. Adresa skripte je na Vercelu u varijabli `NARUDZBE_URL` i ne smije u javni kod. Bez nje šalje FormSubmit, preko zamjenskog naziva iz `FORMSUBMIT_ALIAS`, ali može trajati dulje od minute. Ako slanje ne uspije, kupac dobije WhatsApp kao rezervu.
 
 - `npm run build` gradi `dist/` i pada ako ima mrtvih poveznica, dvostrukih naslova ili predugih opisa
 - `npm test` provjerava rokove dostave

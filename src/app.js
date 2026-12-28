@@ -45,18 +45,21 @@ function initOrder() {
     if (!date || !okDay(q, size, date, zgNow())) { when(); draw(); first = $('.dani input:checked', f) || other; errD.textContent = izabran && date ? `${T.nemaDana} ${T.najblizi} ${fmt(date)}` : T.nemaDana; }
     for (const x of sebi() ? ['p'] : ['p', 'n']) { const lose = neispravno(osoba(x)); for (const k of ['ulica', 'broj', 'kat', 'ime', 'tel']) { const el = E[x + k], m = lose.includes(k) ? T.e[k] : k === 'ulica' && lose.includes('izvan') ? (x === 'n' ? T.e.izvanN : T.e.izvan) : ''; $('#e-' + x + k).textContent = m; if (m) { el.setAttribute('aria-invalid', 'true'); first ??= el; } else el.removeAttribute('aria-invalid'); } }
     if (first) { first.focus(); return; }
-    const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), kartica: E.kartica.value.trim(), web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ok = false;
-    const post = async (url, x, ms) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(x), signal: AbortSignal.timeout?.(ms) }); return r.ok ? r.json() : null; };
-    // FormSubmit vraća 200 i kad ne pošalje, pa vrijedi samo success: "true". Zna biti spor.
-    try { const j = await post('/api/narudzba', o, 20000); ok = j?.ok === true || (!!j?.alias && String((await post('https://formsubmit.co/ajax/' + j.alias, j.polja, 60000))?.success) === 'true'); } catch {}
-    ok ? zaprimljeno(o) : rezerva(o); };
-  const kraj = (h, p) => { const el = $('.gotovo'); $('.ord').hidden = true; el.hidden = false; $('h1', el).textContent = h; $('.opis', el).textContent = p; scrollTo(0, 0); $('h1', el).focus(); return el; };
-  function zaprimljeno(o) { const el = kraj(T.primljeno, T.primljeno2.replace('#', (o.n || o.p).tel)); $('pre', el).hidden = true; $('.cta', el).hidden = true;
+    const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), kartica: E.kartica.value.trim(), web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ishod = 'nije';
+    const post = async (url, x, ms) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(x), keepalive: true, signal: AbortSignal.timeout?.(ms) }); return r.ok || r.status === 504 ? r.json() : null; };
+    // FormSubmit vraća 200 i kad ne pošalje, pa vrijedi samo success: "true". Odgovara i dulje od minute, pa kupac dotad vidi da slanje traje,
+    // a kad odgovor ne stigne, ne tvrdimo ni da je narudžba poslana ni da nije.
+    try { const j = await post('/api/narudzba', o, 30000); if (j?.ok === true) ishod = 'da'; else if (j?.greska === 'nejasno') ishod = 'mozda'; else if (j?.alias) { ishod = 'mozda'; salje(); const r = await post('https://formsubmit.co/ajax/' + j.alias, j.polja, 180000); ishod = String(r?.success) === 'true' ? 'da' : 'nije'; } } catch {}
+    removeEventListener('beforeunload', cuvaj); ishod === 'da' ? zaprimljeno(o) : rezerva(o, ishod === 'mozda'); };
+  const cuvaj = e => e.preventDefault(), br = id.slice(0, 6).toUpperCase();
+  function salje() { const el = kraj(T.saljemo, T.saljemo2); el.classList.add('salje'); for (const x of ['pre', '.cta', '.hitno']) $(x, el).hidden = true; addEventListener('beforeunload', cuvaj); store.set({ slug: null }); }
+  const kraj = (h, p) => { const el = $('.gotovo'); el.classList.remove('salje'); for (const x of ['pre', '.cta', '.hitno']) $(x, el).hidden = false; $('.ord').hidden = true; el.hidden = false; $('h1', el).textContent = h; $('.opis', el).textContent = p; scrollTo(0, 0); $('h1', el).focus(); return el; };
+  function zaprimljeno(o) { const el = kraj(T.primljeno, T.primljeno2.replace('#', (o.n || o.p).tel).replace('%', br)); $('pre', el).hidden = true; $('.cta', el).hidden = true;
     track('purchase', { transaction_id: id, currency: 'EUR', value: cijena, items: [{ item_id: s.slug, item_name: q.n.hr, price: cijena, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: cijena, currency: 'EUR', transaction_id: id }); store.set({ slug: null }); }
   // Ako e-mail ne prođe, kupac to vidi i istu narudžbu može poslati preko WhatsAppa.
-  function rezerva(o) { const w = T.w, tkoJe = x => `${x.ime}, ${x.ulica} ${x.broj}, ${x.kat || w.kuca}, ${x.tel}`;
-    const t = [w.nova, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena)}, ${T.gotovina}`, `${o.n ? w.prima : w.sebi}: ${tkoJe(o.p)}`, o.n && `${w.novac}: ${tkoJe(o.n)}`, `${w.kartica}: ${o.kartica || `(${w.prazna})`}`].filter(Boolean).join('\n');
-    const el = kraj(T.nije, T.nije2); $('.hitno', el).hidden = true; $('pre', el).textContent = t; $('.cta .btn', el).href = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; }
+  function rezerva(o, nejasno) { const w = T.w, tkoJe = x => `${x.ime}, ${x.ulica} ${x.broj}, ${x.kat || w.kuca}, ${x.tel}`;
+    const t = [`${w.nova} ${br}`, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena)}, ${T.gotovina}`, `${o.n ? w.prima : w.sebi}: ${tkoJe(o.p)}`, o.n && `${w.novac}: ${tkoJe(o.n)}`, `${w.kartica}: ${o.kartica || `(${w.prazna})`}`].filter(Boolean).join('\n');
+    const el = kraj(nejasno ? T.nejasno : T.nije, nejasno ? T.nejasno2 : T.nije2); $('.hitno', el).hidden = true; $('pre', el).textContent = t; $('.cta .btn', el).href = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; }
 }
 
 /* Kolačići: Googleova oznaka se uopće ne učitava dok je posjetitelj ne dopusti. */
