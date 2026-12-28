@@ -17,15 +17,16 @@ export function check(o, now = zgNow()) {
   if (!['ja', 'drugi'].includes(o.kome)) return { greska: 'kome' };
   const prima = osoba(o.p), placa = o.kome === 'ja' ? null : osoba(o.n), lose = [...neispravno(prima), ...(placa ? neispravno(placa) : [])];
   if (lose.length) return { greska: lose[0] };
-  return { buket: `${p.name}, ${s[0]}`, cijena: s[1], datum: o.datum, danas: o.datum === now.iso, prima, placa, kartica: String(o.kartica ?? '').trim().slice(0, 200), engleski: o.jezik === 'en', br: brojNarudzbe(o.id) };
+  const kartica = String(o.kartica ?? '').trim().slice(0, 200), doplata = kartica ? DELIVERY.kartica : 0;
+  return { buket: `${p.name}, ${s[0]}`, buketCijena: s[1], doplata, cijena: s[1] + doplata, datum: o.datum, danas: o.datum === now.iso, prima, placa, kartica, engleski: o.jezik === 'en', br: brojNarudzbe(o.id) };
 }
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export function poruka(v) {
   const [, m, d] = v.datum.split('-').map(Number), dan = `${v.danas ? 'DANAS, ' : ''}${DANI[dow(v.datum)]} ${d}. ${m}.`
   const podaci = (x, t) => [['ime i prezime', x.ime], ['telefon', x.tel], ['ulica', x.ulica], ['kućni broj', x.broj], ['ulaz ili kat', x.kat || 'nema, kuća ili hotel']].map(([k, y]) => [`${t}: ${k}`, y]);
-  const red = [...(v.br ? [['Broj narudžbe', v.br]] : []), ['Buket', v.buket], ['Dostava', dan], ['Naplatiti gotovinom', `${v.cijena} €`], ['Gdje naplatiti', v.placa ? 'kod naručitelja, prije dostave' : 'kod kupca, pri dostavi'],
+  const red = [...(v.br ? [['Broj narudžbe', v.br]] : []), ['Buket', `${v.buket}, ${v.buketCijena} €`], ['Kartica s porukom', v.doplata ? `da, + ${v.doplata} €` : 'ne'], ['Dostava', dan], ['Naplatiti gotovinom', `${v.cijena} €`], ['Gdje naplatiti', v.placa ? 'kod naručitelja, prije dostave' : 'kod kupca, pri dostavi'],
     ...(v.placa ? [...podaci(v.placa, 'NARUČITELJ (po novac)'), ...podaci(v.prima, 'PRIMATELJ (buket)')] : podaci(v.prima, 'KUPAC (naručuje za sebe)')),
-    ['Poruka na kartici', v.kartica || '(prazna)'], ...(v.engleski ? [['Jezik', 'naručeno na engleskoj stranici']] : []), ['Stiglo s', 'dostavabuketa.com']];
+    ['Tekst na kartici', v.kartica || '(bez kartice)'], ...(v.engleski ? [['Jezik', 'naručeno na engleskoj stranici']] : []), ['Stiglo s', 'dostavabuketa.com']];
   return { polja: Object.fromEntries(red), subject: `Nova narudžba${v.br ? ' ' + v.br : ''}: ${v.buket}, ${v.cijena} €, ${dan} ${(v.placa || v.prima).ime}`, text: red.map(([k, x]) => `${k}: ${x}`).join('\n'),
     html: `<table cellpadding="8" style="font:16px/1.5 Arial,sans-serif;border-collapse:collapse">${red.map(([k, x]) => `<tr style="border-bottom:1px solid #ddd"><td style="color:#555;vertical-align:top">${k}</td><td>${k.endsWith(': telefon') ? `<a href="tel:${x.replace(/[^\d+]/g, '')}">${esc(x)}</a>` : `<b>${esc(x).replace(/\n/g, '<br>')}</b>`}</td></tr>`).join('')}</table>` };
 }

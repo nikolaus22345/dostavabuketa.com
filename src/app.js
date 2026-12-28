@@ -24,28 +24,31 @@ function initProduct() {
 
 function initOrder() {
   const f = $('#nf'); if (!f) return; const s = store.get(), q = DB.p[s.slug], size = q?.s[s.size] ? s.size : 0; $('.prazno').hidden = !!q; $('.ord').hidden = !q; if (!q) return;
-  const E = f.elements, sum = $('.sum'), days = $('.dani', f), other = E.drugi, errD = $('#e-datum'), naslov = $('.komu', f), kome = naslov.textContent, cijena = q.s[size][1], sizeTxt = q.s[size][0]; let date = s.datum;
+  const E = f.elements, sum = $('.sum'), days = $('.dani', f), other = E.drugi, errD = $('#e-datum'), naslov = $('.komu', f), kome = naslov.textContent, cijenaB = q.s[size][1], sizeTxt = q.s[size][0]; let date = s.datum;
+  const cijena = () => cijenaB + (E.zelikart.checked ? DB.D.kartica : 0);
   const now0 = zgNow(); other.min = now0.iso; other.max = addDays(now0.iso, DB.D.maxDays);
   const when = () => { const now = zgNow(); if (!date || !okDay(q, size, date, now)) date = firstOk(q, size, now);
     const list = [0, 1, 2, 3].map(i => addDays(now.iso, i)); if (date && !list.includes(date)) list[3] = date;
     days.innerHTML = list.map(d => `<label><input type="radio" name="dan" value="${d}" ${d === date ? 'checked' : ''} ${okDay(q, size, d, now) ? '' : 'disabled'}><span>${dayName(d, now)}<small>${fmt(d)}</small></span></label>`).join('') + `<label class="drugi"><input type="radio" name="dan" value="x"><span>${T.drugi}<small>${T.datum}</small></span></label>`; };
-  const draw = () => { const row = (a, b, c = '') => `<div${c}><dt>${a}</dt><dd>${b}</dd></div>`; sum.innerHTML = `<div class="it"><img src="${q.f[size][0]}" alt="" width="88" height="110"><div><h3>${q.n[J]}, ${sizeTxt}</h3><a href="${q.u[J]}">${T.promijeni}</a></div></div><dl>${row(T.dostava, T.ukljucena)}${date ? row(T.stize, `${low(dayName(date))} ${fmt(date)}`) : ''}${row(T.placanje, T.gotovina)}${row(T.ukupno, eur(cijena), ' class="uk"')}</dl><p class="mut">${T.pdv}</p>`; $('.plati', f).textContent = `${T.plati}, ${eur(cijena)}`; };
+  const draw = () => { const row = (a, b, c = '') => `<div${c}><dt>${a}</dt><dd>${b}</dd></div>`; sum.innerHTML = `<div class="it"><img src="${q.f[size][0]}" alt="" width="88" height="110"><div><h3>${q.n[J]}, ${sizeTxt}</h3><a href="${q.u[J]}">${T.promijeni}</a></div></div><dl>${row(T.dostava, T.ukljucena)}${date ? row(T.stize, `${low(dayName(date))} ${fmt(date)}`) : ''}${E.zelikart.checked ? row(T.karticaS, `+ ${eur(DB.D.kartica)}`) : ''}${row(T.placanje, T.gotovina)}${row(T.ukupno, eur(cijena()), ' class="uk"')}</dl><p class="mut">${T.pdv}</p>`; $('.plati', f).textContent = `${T.plati}, ${eur(cijena())}`; };
   const sebi = () => E.kome.value === 'ja';
   const tko = () => { $('.vi', f).hidden = sebi(); naslov.textContent = sebi() ? naslov.dataset.ja : kome; };
   const kuca = x => { const k = E[x + 'kat'], je = E[x + 'kuca'].checked; k.disabled = je; if (je) { k.value = ''; ocisti(k); } };
   const ocisti = x => { const er = $('#e-' + x.name); if (er) er.textContent = ''; x.removeAttribute('aria-invalid'); };
-  when(); draw(); tko(); kuca('p'); kuca('n'); track('begin_checkout', { currency: 'EUR', value: cijena });
+  const kart = () => { $('.kart', f).hidden = !E.zelikart.checked; if (!E.zelikart.checked) ocisti(E.kartica); };
+  when(); kart(); draw(); tko(); kuca('p'); kuca('n'); track('begin_checkout', { currency: 'EUR', value: cijena() });
   other.addEventListener('change', () => { if (!other.value) return; if (okDay(q, size, other.value, zgNow())) { date = other.value; errD.textContent = ''; other.hidden = true; when(); draw(); store.set({ datum: date }); } else { const n = firstOk(q, size, zgNow()); errD.textContent = n ? `${T.nemaDana} ${T.najblizi} ${fmt(n)}` : T.nemaDana; } });
   f.addEventListener('input', e => { const x = e.target; if (x === other) return;
     if (x.name === 'dan') { if (x.value === 'x') { other.hidden = false; other.focus(); try { other.showPicker(); } catch {} return; } date = x.value; other.hidden = true; errD.textContent = ''; store.set({ datum: date }); draw(); }
-    else if (x.name === 'kome') tko(); else if (/^[pn]kuca$/.test(x.name)) kuca(x.name[0]); else if (x.name === 'kartica') $('.cnt', f).textContent = `${x.value.length}/200`; else ocisti(x); });
+    else if (x.name === 'kome') tko(); else if (/^[pn]kuca$/.test(x.name)) kuca(x.name[0]); else if (x.name === 'zelikart') { kart(); draw(); if (x.checked) E.kartica.focus(); } else if (x.name === 'kartica') { $('.cnt', f).textContent = `${x.value.length}/200`; ocisti(x); } else ocisti(x); });
   const osoba = x => ({ ...Object.fromEntries(['ulica', 'broj', 'kat', 'ime', 'tel'].map(k => [k, E[x + k].value.trim()])), kuca: E[x + 'kuca'].checked });
   const id = crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
   f.onsubmit = async e => { e.preventDefault(); let first = null; const izabran = date;
     if (!date || !okDay(q, size, date, zgNow())) { when(); draw(); first = $('.dani input:checked', f) || other; errD.textContent = izabran && date ? `${T.nemaDana} ${T.najblizi} ${fmt(date)}` : T.nemaDana; }
     for (const x of sebi() ? ['p'] : ['p', 'n']) { const lose = neispravno(osoba(x)); for (const k of ['ulica', 'broj', 'kat', 'ime', 'tel']) { const el = E[x + k], m = lose.includes(k) ? T.e[k] : k === 'ulica' && lose.includes('izvan') ? (x === 'n' ? T.e.izvanN : T.e.izvan) : ''; $('#e-' + x + k).textContent = m; if (m) { el.setAttribute('aria-invalid', 'true'); first ??= el; } else el.removeAttribute('aria-invalid'); } }
+    if (E.zelikart.checked && !E.kartica.value.trim()) { $('#e-kartica').textContent = T.e.kartica; E.kartica.setAttribute('aria-invalid', 'true'); first ??= E.kartica; }
     if (first) { first.focus(); return; }
-    const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), kartica: E.kartica.value.trim(), web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ishod = 'nije';
+    const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), kartica: E.zelikart.checked ? E.kartica.value.trim() : '', web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ishod = 'nije';
     const post = async (url, x, ms) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(x), keepalive: true, signal: AbortSignal.timeout?.(ms) }); return r.ok || r.status === 504 ? r.json() : null; };
     // FormSubmit vraća 200 i kad ne pošalje, pa vrijedi samo success: "true". Odgovara i dulje od minute, pa kupac dotad vidi da slanje traje,
     // a kad odgovor ne stigne, ne tvrdimo ni da je narudžba poslana ni da nije.
@@ -55,10 +58,10 @@ function initOrder() {
   function salje() { const el = kraj(T.saljemo, T.saljemo2); el.classList.add('salje'); for (const x of ['pre', '.cta', '.hitno']) $(x, el).hidden = true; addEventListener('beforeunload', cuvaj); store.set({ slug: null }); }
   const kraj = (h, p) => { const el = $('.gotovo'); el.classList.remove('salje'); for (const x of ['pre', '.cta', '.hitno']) $(x, el).hidden = false; $('.ord').hidden = true; el.hidden = false; $('h1', el).textContent = h; $('.opis', el).textContent = p; scrollTo(0, 0); $('h1', el).focus(); return el; };
   function zaprimljeno(o) { const el = kraj(T.primljeno, T.primljeno2.replace('#', (o.n || o.p).tel).replace('%', br)); $('pre', el).hidden = true; $('.cta', el).hidden = true;
-    track('purchase', { transaction_id: id, currency: 'EUR', value: cijena, items: [{ item_id: s.slug, item_name: q.n.hr, price: cijena, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: cijena, currency: 'EUR', transaction_id: id }); store.set({ slug: null }); }
+    track('purchase', { transaction_id: id, currency: 'EUR', value: cijena(), items: [{ item_id: s.slug, item_name: q.n.hr, price: cijenaB, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: cijena(), currency: 'EUR', transaction_id: id }); store.set({ slug: null }); }
   // Ako e-mail ne prođe, kupac to vidi i istu narudžbu može poslati preko WhatsAppa.
   function rezerva(o, nejasno) { const w = T.w, tkoJe = x => `${x.ime}, ${x.ulica} ${x.broj}, ${x.kat || w.kuca}, ${x.tel}`;
-    const t = [`${w.nova} ${br}`, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena)}, ${T.gotovina}`, `${o.n ? w.prima : w.sebi}: ${tkoJe(o.p)}`, o.n && `${w.novac}: ${tkoJe(o.n)}`, `${w.kartica}: ${o.kartica || `(${w.prazna})`}`].filter(Boolean).join('\n');
+    const t = [`${w.nova} ${br}`, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena())}, ${T.gotovina}`, `${o.n ? w.prima : w.sebi}: ${tkoJe(o.p)}`, o.n && `${w.novac}: ${tkoJe(o.n)}`, `${w.kartica}: ${o.kartica || `(${w.prazna})`}`].filter(Boolean).join('\n');
     const el = kraj(nejasno ? T.nejasno : T.nije, nejasno ? T.nejasno2 : T.nije2); $('.hitno', el).hidden = true; $('pre', el).textContent = t; $('.cta .btn', el).href = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; }
 }
 

@@ -8,10 +8,10 @@ export const naslov = (...n) => { const v = n.map(x => x.toLocaleUpperCase('hr-H
 export const opis = (d, dodaci) => { const m = dodaci.map(x => d + ' ' + x).filter(x => x.length <= 155).sort((a, b) => b.length - a.length)[0]; return d.length >= 120 ? d : m || d; };
 
 export const DODACI = {
-  hr: ['Brza dostava danas uz narudžbu do 14 h, povoljna cijena i kartica s porukom.', 'Brza dostava danas uz narudžbu do 14 h, povoljna cijena.', 'Brza dostava danas i povoljna cijena.', 'Brza dostava danas.'],
-  en: ['Fast same-day delivery when you order by 2 pm, card message included.', 'Fast same-day delivery when you order by 2 pm.', 'Fast same-day delivery, fair price.'],
-  hrUnaprijed: ['Povoljna cijena s dostavom i kartica s vašom porukom, a datum birate sami.', 'Povoljna cijena s dostavom i kartica s vašom porukom.', 'Povoljna cijena s dostavom.'],
-  enUnaprijed: ['Delivery and your card message are included and you choose the day.', 'Delivery and your card message are included.'],
+  hr: ['Brza dostava danas uz narudžbu do 14 h, povoljna cijena i dostava u cijeni.', 'Brza dostava danas uz narudžbu do 14 h, povoljna cijena.', 'Brza dostava danas i povoljna cijena.', 'Brza dostava danas.'],
+  en: ['Fast same-day delivery when you order by 2 pm, delivery included.', 'Fast same-day delivery when you order by 2 pm.', 'Fast same-day delivery, fair price.'],
+  hrUnaprijed: ['Povoljna cijena s dostavom u Zagrebu, a datum birate sami.', 'Povoljna cijena s dostavom.'],
+  enUnaprijed: ['Delivery in Zagreb is included and you choose the day.', 'Delivery is included.'],
   hrInfo: ['Dostava buketa Zagreb: od 49 € s dostavom, isti dan i nedjeljom, uz narudžbu do 14 h.', 'Dostava buketa Zagreb, od 49 € s dostavom.'],
   enInfo: ['Dostava buketa: flower delivery in Zagreb from €49, same day and on Sundays, order by 2 pm.', 'Flower delivery in Zagreb from €49, same day and Sundays.'],
 };

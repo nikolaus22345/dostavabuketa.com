@@ -19,6 +19,7 @@ export const DELIVERY = {
   closed: ['2026-12-25', '2026-12-26', '2027-01-01', '2027-03-28', '2027-12-25'],
   preorderOnly: ['2027-02-14', '2027-03-08', '2027-05-09'], // bez narudžbe isti dan
   maxDays: 90,
+  kartica: 5,                        // doplata u eurima za poruku na kartici, neobavezno
 };
 export const WAVE = +(process.env?.VAL ?? 0); // 0 = samo stranice 17 gradskih četvrti; 1 i 2 grade i stranice manjih kvartova
 export const CETVRTI = true;                  // false miče i stranice četvrti i poveznicu u podnožju
