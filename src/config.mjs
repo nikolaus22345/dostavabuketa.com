@@ -10,7 +10,7 @@ export const SITE = {
   gtag: null, adsPurchase: null,     // npr. 'AW-123456789' i 'AW-123456789/AbCdEf'
   searchConsole: null,
   introduced: '2027-01-18',          // datum uvođenja cijena, uz sidrenu cijenu
-  photos: 'primjer',                 // tuđe CC BY fotografije iz public/foto/primjer. CC BY traži stranicu /fotografije. true kad u public/foto/<slug>.jpg stoje slike pravih buketa (4:5)
+  photos: 'primjer',                 // slike iz public/foto/studio (izrađene AI-jem, označene na webu). true kad u public/foto/<slug>.jpg stoje vaše fotografije
 };
 export const DELIVERY = {
   sunday: true,                      // potvrditi s knjigovođom prije objave

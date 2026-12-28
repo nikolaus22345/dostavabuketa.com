@@ -23,7 +23,7 @@ Statični web bez ovisnosti, isti način rada kao dostavaborova. Jedina posluži
 Upiši tekst kvarta u `Q` u `src/places.mjs` i stranica se sama pojavi. `VAL=2` gradi sve kvartove odjednom, ali oni bez vlastitog teksta dobiju tekst četvrti, što Google može ocijeniti kao kopije.
 
 ## Fotografije
-Sad su na webu tuđe fotografije pod licencom CC BY 2.0 (`public/foto/primjer`, autori u `src/fotografije.json` i na `/fotografije`). Prave slike spremi kao `public/foto/<slug>.jpg` (omjer 4:5) i postavi `SITE.photos = true`. Gradnja odbija `live: true` dok to nije napravljeno.
+Sad su na webu ilustracije izrađene AI-jem (`public/foto/studio`, skripta `scripts/studio.py`), označene uz buket i na `/fotografije`. Prave slike spremi kao `public/foto/<slug>.jpg` (omjer 4:5) i postavi `SITE.photos = true`. Gradnja odbija `live: true` dok to nije napravljeno.
 
 ## Cjenik
 Gradnja radi `/cjenik.csv` i datirani CSV. Kad promijeniš cijenu, objavi do 11 h istog dana, a stari CSV iz `dist/cjenici` spremi u `public/cjenici/` na 15 dana. Sidrena cijena sada je jednaka trenutačnoj: pri prvoj promjeni cijene dodaj proizvodu staru vrijednost.
