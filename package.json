@@ -1,2 +1,2 @@
 { "name": "dostavabuketa", "private": true, "type": "module", "engines": { "node": ">=20.11" },
-  "scripts": { "build": "node src/build.mjs dist", "test": "node --test scripts/", "provjera": "node scripts/provjera.mjs" } }
+  "scripts": { "build": "node src/build.mjs dist", "test": "node --test scripts/pravila.test.mjs", "provjera": "node scripts/provjera.mjs" } }

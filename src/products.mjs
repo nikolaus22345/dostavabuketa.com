@@ -15,11 +15,6 @@ export const PRODUCTS = [
 ];
 /** Bivši buketi i najbliži buket iz sadašnje ponude. Iste parove za adrese ima vercel.json. */
 export const STARI = { '7-crvenih-ruza': 'crvene-ruze', '15-crvenih-ruza': 'crvene-ruze', '25-crvenih-ruza': 'crvene-ruze', '51-crvena-ruza': 'crvene-ruze', 'veliki-izbor-cvjecara': 'izbor-cvjecara', oblak: 'jutro', sorbet: 'konfeti', '15-rozih-tulipana': 'tulipani', '25-sarenih-tulipana': 'tulipani', '35-crvenih-tulipana': 'tulipani', 'bijela-suma': 'snijeg', hvala: 'izbor-cvjecara', slavlje: 'konfeti', godisnjica: 'malina', diploma: 'breskva' };
-export const ADDONS = [
-  { id: 'cokolada', name: 'Čokolada', price: 8, note: 'pralina ili tamna, oko 100 g', en: ['Chocolate', 'praline or dark, about 100 g'] },
-  { id: 'medvjedic', name: 'Plišani medvjedić', price: 15, note: 'visok oko 20 cm', en: ['Teddy bear', 'about 20 cm tall'] },
-  { id: 'vaza', name: 'Staklena vaza', price: 14, note: 'da buket odmah ima gdje stajati', en: ['Glass vase', 'so the bouquet has somewhere to stand'] },
-];
 const FL = { ruza: ['ruža', 'ruže', 'ruža'], bozur: ['božur ili engleska ruža', 'božura ili engleske ruže', 'božura ili engleskih ruža'], ranunkul: ['ranunkul', 'ranunkula', 'ranunkula'], gerber: ['gerber', 'gerbera', 'gerbera'], tratincica: ['tratinčica', 'tratinčice', 'tratinčica'], tulipan: ['tulipan', 'tulipana', 'tulipana'], hortenzija: ['hortenzija', 'hortenzije', 'hortenzija'] };
 const FLEN = { ruza: ['rose', 'roses'], bozur: ['peony or garden rose', 'peonies or garden roses'], ranunkul: ['ranunculus', 'ranunculus'], gerber: ['gerbera', 'gerberas'], tratincica: ['daisy', 'daisies'], tulipan: ['tulip', 'tulips'], hortenzija: ['hydrangea', 'hydrangeas'] };
 export const plural = (n, [a, b, c]) => { const x = n % 10, y = n % 100; return x === 1 && y !== 11 ? a : x > 1 && x < 5 && (y < 12 || y > 14) ? b : c; };
@@ -28,9 +23,3 @@ export const contents = (p, i = 0, en) => { const m = {}; stems(p, i).forEach(([
 export const photoOf = (p, i = 0) => p.sizes[i][3]?.foto || p.foto;
 export const imgOf = (p, i = 0) => p.slug + (p.sizes.length > 1 ? '-' + p.sizes[i][0].toLowerCase() : '');
 export const bySlug = Object.fromEntries(PRODUCTS.map(p => [p.slug, p]));
-/** Cijenu uvijek računa poslužitelj iz ove datoteke, nikad iz onoga što pošalje preglednik. */
-export function priceOrder({ slug, size = 0, addons = [] }) {
-  const p = bySlug[slug], s = p?.sizes[size]; if (!s) return null;
-  const a = [...new Set(addons)].map(id => ADDONS.find(x => x.id === id)); if (a.includes(undefined)) return null;
-  return { p, size: s, addons: a, total: s[1] + a.reduce((t, x) => t + x.price, 0) };
-}

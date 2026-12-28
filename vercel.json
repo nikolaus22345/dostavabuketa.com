@@ -42,6 +42,16 @@
   ],
   "redirects": [
     {
+      "source": "/hvala",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/en/thank-you",
+      "destination": "/en",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "has": [
         {

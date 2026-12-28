@@ -1,21 +1,21 @@
 # dostavabuketa.com
 
-Statični web bez ovisnosti, isti način rada kao dostavaborova. Jedina poslužiteljska funkcija je `api/narudzba.mjs` (Stripe Checkout).
+Statični web bez ovisnosti, isti način rada kao dostavaborova. Narudžba se šalje kao WhatsApp poruka, a plaća se samo gotovinom, pa nema poslužiteljskog dijela.
 
 - `npm run build` gradi `dist/` i pada ako ima mrtvih poveznica, dvostrukih naslova ili predugih opisa
-- `npm test` provjerava rokove dostave, cijene i narudžbu
+- `npm test` provjerava rokove dostave
 - `npm run provjera` ispisuje što još nedostaje prije objave
 
 | Što mijenjaš | Gdje |
 |---|---|
 | Telefon, podaci tvrtke, Google oznake, rokovi, zatvoreni dani | `src/config.mjs` |
-| Buketi, cijene, dodaci | `src/products.mjs` |
+| Buketi, cijene | `src/products.mjs` |
 | Tekstovi četvrti, kvartova i bolnica | `src/places.mjs` |
 | Prigode, ulazne stranice, savjeti | `src/content.mjs` |
 | Uvjeti, privatnost, pitanja | `src/info.mjs` |
 
 ## Objava na Vercelu
-1. Uvezi repozitorij i postavi varijablu `STRIPE_SECRET_KEY`.
+1. Uvezi repozitorij.
 2. Dovrši popis iz `npm run provjera`, napravi probnu narudžbu.
 3. Postavi `SITE.live = true`. Do tada je cijeli web označen `noindex`.
 

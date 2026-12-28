@@ -14,7 +14,7 @@ export const SITE = {
 };
 export const DELIVERY = {
   sunday: true,                      // potvrditi s knjigovođom prije objave
-  slots: [[8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [18, 20]], // termini od dva sata
+  hours: [8, 20],                    // dostava tijekom dana, bez izbora sata
   cutoff: 14, cutoffSunday: 12,      // rok za isti dan, jednak u cijelom Zagrebu
   closed: ['2026-12-25', '2026-12-26', '2027-01-01', '2027-03-28', '2027-12-25'],
   preorderOnly: ['2027-02-14', '2027-03-08', '2027-05-09'], // bez narudžbe isti dan

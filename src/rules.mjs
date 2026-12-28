@@ -5,19 +5,16 @@ export function zgNow(d = new Date()) {
 }
 export const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const dow = iso => new Date(iso + 'T12:00:00Z').getUTCDay();
-/** Termini slobodni za datum. Prazan niz = taj dan nema dostave. */
-export function slotsFor(iso, now, D) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(iso || '') || iso < now.iso || iso > addDays(now.iso, D.maxDays) || D.closed.includes(iso)) return [];
+/** Dostavljamo li tog dana, s obzirom na sadašnje vrijeme u Zagrebu. */
+export function dostavlja(iso, now, D) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(iso || '') || iso < now.iso || iso > addDays(now.iso, D.maxDays) || D.closed.includes(iso)) return false;
   const sun = dow(iso) === 0;
-  if (sun && !D.sunday) return [];
-  if (iso > now.iso) return D.slots;
-  if (D.preorderOnly.includes(iso)) return [];
-  const cut = Math.min(D.cutoff, sun ? D.cutoffSunday : 24);
-  return now.h >= cut ? [] : D.slots.filter(s => s[0] >= now.h + 2);
+  if (sun && !D.sunday) return false;
+  return iso > now.iso || (!D.preorderOnly.includes(iso) && now.h < (sun ? Math.min(D.cutoff, D.cutoffSunday) : D.cutoff));
 }
 export const inSeason = (p, iso) => !p.season || (iso.slice(5) >= p.season[0] && iso.slice(5) <= p.season[1]);
 export function firstDay(now, D, p) {
-  for (let i = 0; i <= D.maxDays; i++) { const d = addDays(now.iso, i); if (slotsFor(d, now, D).length && (!p || inSeason(p, d))) return d; }
+  for (let i = 0; i <= D.maxDays; i++) { const d = addDays(now.iso, i); if (dostavlja(d, now, D) && (!p || inSeason(p, d))) return d; }
   return null;
 }
 /** Mjesta oko Zagreba u koja ne dostavljamo. Cijela riječ, da Samoborska cesta i slične ulice prođu. */
