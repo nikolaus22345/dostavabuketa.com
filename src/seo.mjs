@@ -29,7 +29,7 @@ export const NASLOVI = {
   '/prigode/rodenje-djeteta': 'Buket za rođenje djeteta | Zagreb',
   '/prigode/promocija': 'Buket za promociju | Dostava Zagreb',
   '/prigode/hvala': 'Buket za zahvalu | Dostava od 49 €',
-  '/prigode/za-tvrtke': 'Buketi za tvrtke Zagreb | R1 račun',
+  '/prigode/za-tvrtke': 'Buketi za tvrtke Zagreb | račun na tvrtku',
   '/dostava-cvijeca-zagreb': 'Dostava cvijeća Zagreb | Od 49 €',
   '/dostava-ruza-zagreb': 'Dostava ruža Zagreb danas | 69 €',
   '/dostava-buketa-isti-dan': 'Brza dostava cvijeća Zagreb | Danas',
