@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { zgNow, dostavlja, firstDay, addDays, izvanZagreba } from '../src/rules.mjs';
 import { DELIVERY as D } from '../src/config.mjs';
@@ -19,4 +20,6 @@ test('narudžba: slanje, kvarovi i nejasan ishod', async () => { const zovi = as
     vrati({ ok: true, status: 200, json: async () => ({ ok: true }) }); assert.deepEqual((await zovi(body)).j, { ok: true }); assert.equal(sent[1].id, 'abcdefgh-1');
     for (const x of ['Broj narudžbe: ABCDEF', 'NARUČITELJ (po novac): ulaz ili kat: nema, kuća ili hotel', 'PRIMATELJ (buket): ulica: Ilica', 'PRIMATELJ (buket): kućni broj: 5', 'PRIMATELJ (buket): ulaz ili kat: 2. kat', 'PRIMATELJ (buket): telefon: 0911234567', 'dostavabuketa.com']) assert.ok(sent[1].text.includes(x), x);
     vrati({ ok: true, status: 200, json: async () => ({ ok: false }) }); assert.equal((await zovi(body)).c, 502); vrati({ ok: false, status: 500 }); assert.equal((await zovi(body)).c, 502);
+    vrati({ ok: true, status: 200, json: async () => ({ ok: false, zapisano: true }) }); assert.equal((await zovi(body)).c, 504);
+    const g = readFileSync(new URL('./narudzbe.gs', import.meta.url), 'utf8'); assert.equal(sent[1].redak.length, g.match(/STUPCI = \[(.*)\]/)[1].split(', ').length - 1);
     globalThis.fetch = async () => { throw new DOMException('isteklo', 'TimeoutError'); }; assert.equal((await zovi(body)).c, 504); } finally { globalThis.fetch = f; console.error = log; delete process.env.NARUDZBE_URL; } });

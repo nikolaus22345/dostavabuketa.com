@@ -26,7 +26,10 @@ export function poruka(v) {
   const red = [...(v.anonimno ? [['ANONIMNA DOSTAVA', 'Primatelju NE reći ime, broj ni adresu naručitelja, ni kad pita.']] : []), ...(v.br ? [['Broj narudžbe', v.br]] : []), ['Buket', `${v.buket}, ${v.buketCijena} €`], ['Kartica s porukom', v.doplata ? `da, + ${v.doplata} €` : 'ne'], ['Dostava', dan], ['Naplatiti gotovinom', `${v.cijena} €`], ['Gdje naplatiti', v.placa ? 'kod naručitelja, prije dostave' : 'kod kupca, pri dostavi'],
     ...(v.placa ? [...podaci(v.placa, 'NARUČITELJ (po novac)'), ...podaci(v.prima, 'PRIMATELJ (buket)')] : podaci(v.prima, 'KUPAC (naručuje za sebe)')),
     ['Tekst na kartici', v.kartica || '(bez kartice)'], ...(v.engleski ? [['Jezik', 'naručeno na engleskoj stranici']] : []), ['Stiglo s', 'dostavabuketa.com']];
-  return { subject: `Dostava buketa, nova narudžba${v.br ? ' ' + v.br : ''}${v.anonimno ? ' ANONIMNO' : ''}: ${v.buket}, ${v.cijena} €, ${dan} ${(v.placa || v.prima).ime}`, text: red.map(([k, x]) => `${k}: ${x}`).join('\n'),
+  const adresa = x => `${x.ulica} ${x.broj}, ${x.kat || 'kuća ili hotel'}`, n = v.placa || v.prima;
+  // Redoslijed odgovara stupcima u scripts/narudzbe.gs, bez prvog (vrijeme upisuje skripta).
+  const redak = [v.br, v.datum, v.buket, v.cijena, v.anonimno ? 'DA' : '', n.ime, n.tel, adresa(n), v.prima.ime, v.prima.tel, adresa(v.prima), v.kartica, v.engleski ? 'engleski' : 'hrvatski'];
+  return { redak, subject: `Dostava buketa, nova narudžba${v.br ? ' ' + v.br : ''}${v.anonimno ? ' ANONIMNO' : ''}: ${v.buket}, ${v.cijena} €, ${dan} ${(v.placa || v.prima).ime}`, text: red.map(([k, x]) => `${k}: ${x}`).join('\n'),
     html: `<table cellpadding="8" style="font:16px/1.5 Arial,sans-serif;border-collapse:collapse">${red.map(([k, x]) => `<tr style="border-bottom:1px solid #ddd${k.startsWith('ANONIMNA') ? ';background:#ffe08a' : ''}"><td style="color:#555;vertical-align:top">${k}</td><td>${k.endsWith(': telefon') ? `<a href="tel:${x.replace(/[^\d+]/g, '')}">${esc(x)}</a>` : `<b>${esc(x).replace(/\n/g, '<br>')}</b>`}</td></tr>`).join('')}</table>` };
 }
 export default async function handler(req, res) {
@@ -36,12 +39,12 @@ export default async function handler(req, res) {
   const v = check(o); if (v.greska) return res.status(400).json(v);
   const url = process.env.NARUDZBE_URL, m = poruka(v);
   if (!url) { console.error('narudžba: nedostaje NARUDZBE_URL'); return res.status(503).json({ greska: 'postavke' }); }
-  try { await posalji(url, { id: String(o.id ?? ''), subject: m.subject, text: m.text, html: m.html }); res.status(200).json({ ok: true }); }
+  try { await posalji(url, { id: String(o.id ?? ''), subject: m.subject, text: m.text, html: m.html, redak: m.redak }); res.status(200).json({ ok: true }); }
   catch (e) { console.error('narudžba nije potvrđena:', e.name, e.message); e.odbijeno ? res.status(502).json({ greska: 'slanje' }) : res.status(504).json({ greska: 'nejasno' }); }
 }
 // Skripta istu narudžbu (isti id) šalje samo jednom.
 async function posalji(url, x) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x), signal: AbortSignal.timeout(25000) });
   const j = r.ok ? await r.json().catch(() => null) : null;
-  if (j?.ok !== true) throw Object.assign(new Error(`Apps Script ${r.status}`), { odbijeno: j?.ok === false || r.status >= 400 });
+  if (j?.ok !== true) throw Object.assign(new Error(`Apps Script ${r.status}`), { odbijeno: j ? j.ok === false && !j.zapisano : r.status >= 400 });
 }
