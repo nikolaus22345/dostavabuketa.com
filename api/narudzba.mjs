@@ -26,7 +26,7 @@ export function poruka(v) {
   const red = [...(v.anonimno ? [['ANONIMNA DOSTAVA', 'Primatelju NE reći ime, broj ni adresu naručitelja, ni kad pita.']] : []), ...(v.br ? [['Broj narudžbe', v.br]] : []), ['Buket', `${v.buket}, ${v.buketCijena} €`], ['Kartica s porukom', v.doplata ? `da, + ${v.doplata} €` : 'ne'], ['Dostava', dan], ['Naplatiti gotovinom', `${v.cijena} €`], ['Gdje naplatiti', v.placa ? 'kod naručitelja, prije dostave' : 'kod kupca, pri dostavi'],
     ...(v.placa ? [...podaci(v.placa, 'NARUČITELJ (po novac)'), ...podaci(v.prima, 'PRIMATELJ (buket)')] : podaci(v.prima, 'KUPAC (naručuje za sebe)')),
     ['Tekst na kartici', v.kartica || '(bez kartice)'], ...(v.engleski ? [['Jezik', 'naručeno na engleskoj stranici']] : []), ['Stiglo s', 'dostavabuketa.com']];
-  return { subject: `Nova narudžba${v.br ? ' ' + v.br : ''}${v.anonimno ? ' ANONIMNO' : ''}: ${v.buket}, ${v.cijena} €, ${dan} ${(v.placa || v.prima).ime}`, text: red.map(([k, x]) => `${k}: ${x}`).join('\n'),
+  return { subject: `Dostava buketa, nova narudžba${v.br ? ' ' + v.br : ''}${v.anonimno ? ' ANONIMNO' : ''}: ${v.buket}, ${v.cijena} €, ${dan} ${(v.placa || v.prima).ime}`, text: red.map(([k, x]) => `${k}: ${x}`).join('\n'),
     html: `<table cellpadding="8" style="font:16px/1.5 Arial,sans-serif;border-collapse:collapse">${red.map(([k, x]) => `<tr style="border-bottom:1px solid #ddd${k.startsWith('ANONIMNA') ? ';background:#ffe08a' : ''}"><td style="color:#555;vertical-align:top">${k}</td><td>${k.endsWith(': telefon') ? `<a href="tel:${x.replace(/[^\d+]/g, '')}">${esc(x)}</a>` : `<b>${esc(x).replace(/\n/g, '<br>')}</b>`}</td></tr>`).join('')}</table>` };
 }
 export default async function handler(req, res) {
