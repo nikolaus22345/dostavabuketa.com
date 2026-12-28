@@ -46,7 +46,9 @@ function initOrder() {
     for (const x of sebi() ? ['p'] : ['p', 'n']) { const lose = neispravno(osoba(x)); for (const k of ['ulica', 'broj', 'kat', 'ime', 'tel']) { const el = E[x + k], m = lose.includes(k) ? T.e[k] : k === 'ulica' && lose.includes('izvan') ? (x === 'n' ? T.e.izvanN : T.e.izvan) : ''; $('#e-' + x + k).textContent = m; if (m) { el.setAttribute('aria-invalid', 'true'); first ??= el; } else el.removeAttribute('aria-invalid'); } }
     if (first) { first.focus(); return; }
     const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), kartica: E.kartica.value.trim(), web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ok = false;
-    try { const r = await fetch('/api/narudzba', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o), signal: AbortSignal.timeout?.(20000) }); ok = r.ok && (await r.json()).ok === true; } catch {}
+    const post = async (url, x, ms) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(x), signal: AbortSignal.timeout?.(ms) }); return r.ok ? r.json() : null; };
+    // FormSubmit vraća 200 i kad ne pošalje, pa vrijedi samo success: "true". Zna biti spor.
+    try { const j = await post('/api/narudzba', o, 20000); ok = j?.ok === true || (!!j?.alias && String((await post('https://formsubmit.co/ajax/' + j.alias, j.polja, 60000))?.success) === 'true'); } catch {}
     ok ? zaprimljeno(o) : rezerva(o); };
   const kraj = (h, p) => { const el = $('.gotovo'); $('.ord').hidden = true; el.hidden = false; $('h1', el).textContent = h; $('.opis', el).textContent = p; scrollTo(0, 0); $('h1', el).focus(); return el; };
   function zaprimljeno(o) { const el = kraj(T.primljeno, T.primljeno2.replace('#', (o.n || o.p).tel)); $('pre', el).hidden = true; $('.cta', el).hidden = true;

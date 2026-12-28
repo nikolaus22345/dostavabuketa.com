@@ -1,7 +1,8 @@
-// Prima narudžbu s weba, provjerava je i šalje e-mailom. Adresa je u varijabli okruženja NARUDZBE_EMAIL.
-// Šalje FormSubmit, koji se jednom potvrdi klikom u e-mailu. Ako je postavljen RESEND_API_KEY, šalje Resend.
+// Provjerava narudžbu s weba i vraća sadržaj e-maila, koji preglednik kupca šalje FormSubmitu (poslužitelje FormSubmit odbija).
+// Varijabla okruženja FORMSUBMIT_ALIAS je zamjenski naziv iz FormSubmita, nikad sama adresa, jer je vidi preglednik.
+// Ako su postavljeni RESEND_API_KEY i NARUDZBE_EMAIL, e-mail umjesto toga šalje poslužitelj preko Resenda.
 import { bySlug } from '../src/products.mjs';
-import { DELIVERY, SITE } from '../src/config.mjs';
+import { DELIVERY } from '../src/config.mjs';
 import { zgNow, dow, dostavlja, inSeason, neispravno } from '../src/rules.mjs';
 
 const cut = (v, n) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
@@ -31,17 +32,15 @@ export default async function handler(req, res) {
   const o = req.body && typeof req.body === 'object' ? req.body : {};
   if (o.web) return res.status(400).json({ greska: 'robot' }); // skriveno polje popunjavaju samo roboti
   const v = check(o); if (v.greska) return res.status(400).json(v);
-  const to = process.env.NARUDZBE_EMAIL; if (!to) { console.error('narudžba: nedostaje NARUDZBE_EMAIL'); return res.status(503).json({ greska: 'postavke' }); }
-  try { await (process.env.RESEND_API_KEY ? resend : formSubmit)(to, poruka(v), o.id); } catch (e) { console.error('narudžba nije poslana:', e.message); return res.status(502).json({ greska: 'slanje' }); }
-  res.status(200).json({ ok: true });
+  const { FORMSUBMIT_ALIAS: alias, RESEND_API_KEY: key, NARUDZBE_EMAIL: to } = process.env, m = poruka(v);
+  if (key && to) {
+    try { await resend(key, to, m, o.id); } catch (e) { console.error('narudžba nije poslana:', e.message); return res.status(502).json({ greska: 'slanje' }); }
+    return res.status(200).json({ ok: true });
+  }
+  if (!/^[\w-]{8,}$/.test(alias || '')) { console.error('narudžba: nedostaje FORMSUBMIT_ALIAS'); return res.status(503).json({ greska: 'postavke' }); }
+  res.status(200).json({ alias, polja: { ...m.polja, _subject: m.subject, _template: 'table', _captcha: 'false' } });
 }
-const posalji = (url, headers, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(9000) });
-// FormSubmit vraća 200 i kad ne pošalje, pa vrijedi samo success: "true".
-async function formSubmit(to, m) {
-  const r = await posalji('https://formsubmit.co/ajax/' + encodeURIComponent(to), { origin: SITE.domain, referer: SITE.domain + '/narudzba' }, { ...m.polja, _subject: m.subject, _template: 'table', _captcha: 'false' });
-  const j = await r.json().catch(() => null); if (!r.ok || String(j?.success) !== 'true') throw new Error(`FormSubmit ${r.status} ${String(j?.message || '').replaceAll(to, '…').slice(0, 200)}`);
-}
-async function resend(to, m, id) {
-  const r = await posalji('https://api.resend.com/emails', { authorization: `Bearer ${process.env.RESEND_API_KEY}`, ...(/^[\w-]{8,64}$/.test(id) ? { 'Idempotency-Key': id } : {}) }, { from: process.env.NARUDZBE_OD || 'Dostava buketa <onboarding@resend.dev>', to: [to], subject: m.subject, text: m.text, html: m.html });
+async function resend(key, to, m, id) {
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', ...(/^[\w-]{8,64}$/.test(id) ? { 'Idempotency-Key': id } : {}) }, body: JSON.stringify({ from: process.env.NARUDZBE_OD || 'Dostava buketa <onboarding@resend.dev>', to: [to], subject: m.subject, text: m.text, html: m.html }), signal: AbortSignal.timeout(9000) });
   if (!r.ok) throw new Error('Resend ' + r.status);
 }
