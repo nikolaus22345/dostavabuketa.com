@@ -39,17 +39,22 @@ function initOrder() {
   f.addEventListener('input', e => { const x = e.target; if (x === other) return;
     if (x.name === 'dan') { if (x.value === 'x') { other.hidden = false; other.focus(); try { other.showPicker(); } catch {} return; } date = x.value; other.hidden = true; errD.textContent = ''; store.set({ datum: date }); draw(); }
     else if (x.name === 'kome') tko(); else if (/^[pn]kuca$/.test(x.name)) kuca(x.name[0]); else if (x.name === 'kartica') $('.cnt', f).textContent = `${x.value.length}/200`; else ocisti(x); });
-  const rules = { ulica: (v, x) => v.length < 3 || !/\p{L}{2}/u.test(v) ? T.e.ulica : izvanZagreba(v) ? (x === 'n' ? T.e.izvanN : T.e.izvan) : '', broj: v => /\d/.test(v) || /^b\.?\s?b\.?$/i.test(v) ? '' : T.e.broj, kat: (v, x) => v || E[x + 'kuca'].checked ? '' : T.e.kat, ime: v => /\p{L}+\S*\s+\S*\p{L}/u.test(v) ? '' : T.e.ime, tel: v => v.replace(/\D/g, '').length >= 8 ? '' : T.e.tel };
-  f.onsubmit = e => { e.preventDefault(); let first = null; const izabran = date;
+  const osoba = x => ({ ...Object.fromEntries(['ulica', 'broj', 'kat', 'ime', 'tel'].map(k => [k, E[x + k].value.trim()])), kuca: E[x + 'kuca'].checked });
+  const id = crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
+  f.onsubmit = async e => { e.preventDefault(); let first = null; const izabran = date;
     if (!date || !okDay(q, size, date, zgNow())) { when(); draw(); first = $('.dani input:checked', f) || other; errD.textContent = izabran && date ? `${T.nemaDana} ${T.najblizi} ${fmt(date)}` : T.nemaDana; }
-    for (const x of sebi() ? ['p'] : ['p', 'n']) for (const [k, fn] of Object.entries(rules)) { const el = E[x + k], m = fn(el.value.trim(), x); $('#e-' + x + k).textContent = m; if (m) { el.setAttribute('aria-invalid', 'true'); first ??= el; } else el.removeAttribute('aria-invalid'); }
-    if (first) { first.focus(); return; } posalji(); };
-  // Narudžbu preuzima WhatsApp, a hrvatski naziv buketa uvijek je u poruci.
-  function posalji() { const w = T.w, v = k => E[k].value.trim(), tkoJe = x => `${v(x + 'ime')}, ${v(x + 'ulica')} ${v(x + 'broj')}, ${v(x + 'kat') || w.kuca}, ${v(x + 'tel')}`;
-    const t = [w.nova, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena)}, ${T.gotovina}`, `${sebi() ? w.sebi : w.prima}: ${tkoJe('p')}`, !sebi() && `${w.novac}: ${tkoJe('n')}`, `${w.kartica}: ${v('kartica') || `(${w.prazna})`}`].filter(Boolean).join('\n');
-    const el = $('.gotovo'), url = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`, id = 'W' + Date.now(); $('.ord').hidden = true; el.hidden = false; $('h1', el).textContent = T.gotovo; $('.opis', el).textContent = T.gotovo2; $('pre', el).textContent = t; $('a.btn', el).href = url; scrollTo(0, 0);
-    track('purchase', { transaction_id: id, currency: 'EUR', value: cijena, items: [{ item_id: s.slug, item_name: q.n.hr, price: cijena, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: cijena, currency: 'EUR', transaction_id: id });
-    window.open(url, '_blank', 'noopener'); }
+    for (const x of sebi() ? ['p'] : ['p', 'n']) { const lose = neispravno(osoba(x)); for (const k of ['ulica', 'broj', 'kat', 'ime', 'tel']) { const el = E[x + k], m = lose.includes(k) ? T.e[k] : k === 'ulica' && lose.includes('izvan') ? (x === 'n' ? T.e.izvanN : T.e.izvan) : ''; $('#e-' + x + k).textContent = m; if (m) { el.setAttribute('aria-invalid', 'true'); first ??= el; } else el.removeAttribute('aria-invalid'); } }
+    if (first) { first.focus(); return; }
+    const o = { id, jezik: J, slug: s.slug, size, datum: date, kome: E.kome.value, p: osoba('p'), n: sebi() ? null : osoba('n'), kartica: E.kartica.value.trim(), web: E.web.value }, b = $('.plati', f); b.disabled = true; b.textContent = T.saljemo; let ok = false;
+    try { const r = await fetch('/api/narudzba', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o), signal: AbortSignal.timeout?.(20000) }); ok = r.ok && (await r.json()).ok === true; } catch {}
+    ok ? zaprimljeno(o) : rezerva(o); };
+  const kraj = (h, p) => { const el = $('.gotovo'); $('.ord').hidden = true; el.hidden = false; $('h1', el).textContent = h; $('.opis', el).textContent = p; scrollTo(0, 0); $('h1', el).focus(); return el; };
+  function zaprimljeno(o) { const el = kraj(T.primljeno, T.primljeno2.replace('#', (o.n || o.p).tel)); $('pre', el).hidden = true; $('.cta', el).hidden = true;
+    track('purchase', { transaction_id: id, currency: 'EUR', value: cijena, items: [{ item_id: s.slug, item_name: q.n.hr, price: cijena, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: cijena, currency: 'EUR', transaction_id: id }); store.set({ slug: null }); }
+  // Ako e-mail ne prođe, kupac to vidi i istu narudžbu može poslati preko WhatsAppa.
+  function rezerva(o) { const w = T.w, tkoJe = x => `${x.ime}, ${x.ulica} ${x.broj}, ${x.kat || w.kuca}, ${x.tel}`;
+    const t = [w.nova, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena)}, ${T.gotovina}`, `${o.n ? w.prima : w.sebi}: ${tkoJe(o.p)}`, o.n && `${w.novac}: ${tkoJe(o.n)}`, `${w.kartica}: ${o.kartica || `(${w.prazna})`}`].filter(Boolean).join('\n');
+    const el = kraj(T.nije, T.nije2); $('.hitno', el).hidden = true; $('pre', el).textContent = t; $('.cta .btn', el).href = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; }
 }
 
 /* Kolačići: Googleova oznaka se uopće ne učitava dok je posjetitelj ne dopusti. */

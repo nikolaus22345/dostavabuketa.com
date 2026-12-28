@@ -1,6 +1,6 @@
 # dostavabuketa.com
 
-Statični web bez ovisnosti, isti način rada kao dostavaborova. Narudžba se šalje kao WhatsApp poruka, a plaća se samo gotovinom, pa nema poslužiteljskog dijela.
+Statični web bez ovisnosti, isti način rada kao dostavaborova. Narudžbu prima `api/narudzba.mjs` i šalje je e-mailom preko Resenda. Na Vercelu trebaju varijable `RESEND_API_KEY` i `NARUDZBE_EMAIL`. Bez njih kupac dobije WhatsApp kao rezervu.
 
 - `npm run build` gradi `dist/` i pada ako ima mrtvih poveznica, dvostrukih naslova ili predugih opisa
 - `npm test` provjerava rokove dostave

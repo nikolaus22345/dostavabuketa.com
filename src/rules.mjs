@@ -19,3 +19,7 @@ export function firstDay(now, D, p) {
 }
 /** Mjesta oko Zagreba u koja ne dostavljamo. Cijela riječ, da Samoborska cesta i slične ulice prođu. */
 export const izvanZagreba = a => /(^|[\s,])(velika gorica|samobor|zaprešić|zapresic|sveta nedelja|dugo selo|karlovac|jastrebarsko|vrbovec|sisak)([\s,.]|$)/i.test(a);
+/** Neispravna polja jedne osobe: { ulica, broj, kat, kuca, ime, tel }. Prazan niz = sve je u redu. */
+export const neispravno = o => [
+  (o.ulica.length < 3 || !/\p{L}{2}/u.test(o.ulica)) && 'ulica', izvanZagreba(o.ulica) && 'izvan', !/\d/.test(o.broj) && !/^b\.?\s?b\.?$/i.test(o.broj) && 'broj',
+  !o.kat && !o.kuca && 'kat', !/\p{L}+\S*\s+\S*\p{L}/u.test(o.ime) && 'ime', o.tel.replace(/\D/g, '').length < 8 && 'tel'].filter(Boolean);
