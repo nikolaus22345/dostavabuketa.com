@@ -4,10 +4,139 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
-    { "source": "/(fonts|img|jpg|foto)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] },
-    { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }, { "key": "X-Frame-Options", "value": "SAMEORIGIN" }] }
+    {
+      "source": "/(fonts|img|jpg|foto)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        }
+      ]
+    }
   ],
   "redirects": [
-    { "source": "/:path*", "has": [{ "type": "host", "value": "www.dostavabuketa.com" }], "destination": "https://dostavabuketa.com/:path*", "permanent": true }
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.dostavabuketa.com"
+        }
+      ],
+      "destination": "https://dostavabuketa.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/buket/7-crvenih-ruza",
+      "destination": "/buket/crvene-ruze",
+      "permanent": true
+    },
+    {
+      "source": "/buket/15-crvenih-ruza",
+      "destination": "/buket/crvene-ruze",
+      "permanent": true
+    },
+    {
+      "source": "/buket/25-crvenih-ruza",
+      "destination": "/buket/crvene-ruze",
+      "permanent": true
+    },
+    {
+      "source": "/buket/51-crvena-ruza",
+      "destination": "/buket/crvene-ruze",
+      "permanent": true
+    },
+    {
+      "source": "/buket/veliki-izbor-cvjecara",
+      "destination": "/buket/izbor-cvjecara",
+      "permanent": true
+    },
+    {
+      "source": "/buket/oblak",
+      "destination": "/buket/jutro",
+      "permanent": true
+    },
+    {
+      "source": "/buket/sorbet",
+      "destination": "/buket/konfeti",
+      "permanent": true
+    },
+    {
+      "source": "/buket/15-rozih-tulipana",
+      "destination": "/buket/tulipani",
+      "permanent": true
+    },
+    {
+      "source": "/buket/25-sarenih-tulipana",
+      "destination": "/buket/tulipani",
+      "permanent": true
+    },
+    {
+      "source": "/buket/35-crvenih-tulipana",
+      "destination": "/buket/tulipani",
+      "permanent": true
+    },
+    {
+      "source": "/buket/bijela-suma",
+      "destination": "/buket/snijeg",
+      "permanent": true
+    },
+    {
+      "source": "/buket/hvala",
+      "destination": "/buket/izbor-cvjecara",
+      "permanent": true
+    },
+    {
+      "source": "/buket/slavlje",
+      "destination": "/buket/konfeti",
+      "permanent": true
+    },
+    {
+      "source": "/buket/godisnjica",
+      "destination": "/buket/malina",
+      "permanent": true
+    },
+    {
+      "source": "/buket/diploma",
+      "destination": "/buket/breskva",
+      "permanent": false
+    },
+    {
+      "source": "/buketi/crvene-ruze",
+      "destination": "/buket/crvene-ruze",
+      "permanent": true
+    },
+    {
+      "source": "/buketi/luksuzni",
+      "destination": "/buket/crvene-ruze",
+      "permanent": true
+    },
+    {
+      "source": "/buketi/tulipani",
+      "destination": "/buket/tulipani",
+      "permanent": true
+    },
+    {
+      "source": "/buketi/bijeli-buketi",
+      "destination": "/buket/snijeg",
+      "permanent": true
+    }
   ]
 }

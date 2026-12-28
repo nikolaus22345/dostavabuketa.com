@@ -1,93 +1,84 @@
-/* Ovaj dio ide iza pravila iz rules.mjs i podataka window.DB (vidi build.mjs). */
+/* Ovaj dio ide iza pravila iz rules.mjs i podataka DB (vidi build.mjs). */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const DAN = ['ned', 'pon', 'uto', 'sri', 'čet', 'pet', 'sub'];
-const fmt = iso => `${+iso.slice(8)}. ${+iso.slice(5, 7)}.`;
-const dayName = (iso, now = zgNow()) => iso === now.iso ? 'Danas' : iso === addDays(now.iso, 1) ? 'Sutra' : DAN[dow(iso)];
-const eur = n => n.toLocaleString('hr-HR') + ' €';
-const store = { get() { try { return JSON.parse(localStorage.getItem('buket')) || {}; } catch { return {}; } }, set(o) { const n = { ...store.get(), ...o }; mem = { ...mem, ...n }; try { localStorage.setItem('buket', JSON.stringify(n)); } catch {} return n; } };
-let mem = {};
-const state = () => ({ ...mem, ...store.get() });
-const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
-const findPlace = v => { const n = norm(v || ''); return n ? DB.places.find(p => norm(p[0]) === n) || null : null; };
+const J = DB.t[document.documentElement.lang] ? document.documentElement.lang : 'hr', T = DB.t[J], EN = J === 'en';
+const fmt = iso => EN ? `${+iso.slice(8)} ${T.mj[+iso.slice(5, 7) - 1]}` : `${+iso.slice(8)}. ${+iso.slice(5, 7)}.`;
+const dayName = (iso, now = zgNow()) => iso === now.iso ? T.danas : iso === addDays(now.iso, 1) ? T.sutra : T.dani[dow(iso)];
+const low = s => EN ? s : s.toLowerCase();
+const sat = h => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
+const slotTxt = ([a, b]) => EN ? `${sat(a)}–${sat(b)}` : `${a}–${b} h`;
+const eur = n => EN ? '€' + n : n.toLocaleString('hr-HR') + ' €';
+const store = { get() { try { return JSON.parse(localStorage.getItem('buket')) || {}; } catch { return {}; } }, set(o) { const n = { ...store.get(), ...o }; try { localStorage.setItem('buket', JSON.stringify(n)); } catch {} return n; } };
 const track = (name, data = {}) => { if (window.gtag) gtag('event', name, data); };
-const goto = path => (window.__go ? window.__go(path) : location.assign(path));
+const okDay = (q, size, d, now) => inSeason(q, d) && !(q.lead[size] && d === now.iso) && slotsFor(d, now, DB.D).length > 0;
+const firstOk = (q, size, now) => { for (let i = 0; i <= DB.D.maxDays; i++) { const d = addDays(now.iso, i); if (okDay(q, size, d, now)) return d; } return null; };
 
-/* Blok "gdje i kada": isti na naslovnici, stranicama kvartova i u prozoru */
-function initWhere(box) {
-  const inp = $('[name=mjesto]', box), days = $('.dani', box), rok = $('.rok', box), form = box.closest('form') || box, key = 'd' + Math.random().toString(36).slice(2, 7);
-  const s = state(); let place = findPlace(box.dataset.mjesto || s.mjesto), date = s.datum; if (place) inp.value = place[0];
-  const draw = () => {
-    const now = zgNow(), dist = place?.[1] || 'donji-grad'; const first = firstDay(dist, now, DB.D);
-    if (!date || !slotsFor(date, dist, now, DB.D).length) date = first;
-    const list = [0, 1, 2, 3].map(i => addDays(now.iso, i)); if (!list.includes(date)) list[3] = date;
-    days.innerHTML = list.map(d => `<label><input type="radio" name="${key}" value="${d}" ${d === date ? 'checked' : ''} ${slotsFor(d, dist, now, DB.D).length ? '' : 'disabled'}><span>${dayName(d, now)}<small>${fmt(d)}</small></span></label>`).join('') + `<label class="drugi"><input type="radio" name="${key}" value="x"><span>Drugi<small>datum</small></span></label>`;
-    const today = slotsFor(now.iso, dist, now, DB.D), cut = Math.min(DB.D.cutoffBy[dist] ?? DB.D.cutoff, dow(now.iso) === 0 ? DB.D.cutoffSunday : 24);
-    rok.className = 'rok' + (today.length ? '' : ' ne');
-    rok.textContent = today.length ? `Naručite do ${cut} h, stiže danas${place ? ' u kvart ' + place[0] : ''}.` : `Prva slobodna dostava: ${dayName(first, now).toLowerCase()}, ${fmt(first)}`;
-  };
-  const other = $('[name=drugi]', box), n0 = zgNow(); other.min = n0.iso; other.max = addDays(n0.iso, DB.D.maxDays);
-  const err = $('.err', box);
-  // na 'input', ne na 'change': promjena visine pri izlasku iz polja pomaknula bi gumb ispod prsta
-  inp.addEventListener('input', () => { const x = findPlace(inp.value); err.textContent = ''; if (x !== place) { place = x; draw(); } });
-  days.addEventListener('change', e => { if (e.target.value === 'x') { other.hidden = false; other.focus(); try { other.showPicker(); } catch {} } else { date = e.target.value; other.hidden = true; } });
-  other.addEventListener('change', () => { const d = place?.[1] || 'donji-grad'; if (slotsFor(other.value, d, zgNow(), DB.D).length) { date = other.value; err.textContent = ''; draw(); other.hidden = true; } else if (other.value) err.textContent = `Tog dana ne dostavljamo. Najbliži slobodan dan je ${fmt(firstDay(d, zgNow(), DB.D))}`; });
-  form.addEventListener('submit', e => { e.preventDefault(); place = findPlace(inp.value); if (!place) { err.textContent = inp.value.trim() ? 'Odaberite kvart s popisa. Ako ga nema, upišite gradsku četvrt.' : 'Upišite kvart primatelja, npr. Jarun ili Sesvete.'; inp.focus(); return; }
-    store.set({ mjesto: place[0], datum: date, termin: null }); track('odabir_dostave', { kvart: place[0] }); const d = box.closest('dialog'); if (d) { d.close(); boot(); } else goto(box.dataset.cilj || '/buketi'); });
-  draw(); if (box.dataset.mjesto && place && !s.mjesto) store.set({ mjesto: place[0], datum: date });
-}
-function openWhere() { let d = $('#gdje-dlg'); d.showModal(); }
+function initTags() { const now = zgNow(); $$('.pr[data-p]').forEach(a => { const q = DB.p[a.dataset.p], t = $('.tag', a); if (q && !inSeason(q, now.iso)) { t.textContent = T.sezona; t.hidden = false; } }); }
 
-function initBars() {
-  const s = state(), p = findPlace(s.mjesto), now = zgNow(); let date = s.datum;
-  if (p && date && !slotsFor(date, p[1], now, DB.D).length) { date = firstDay(p[1], now, DB.D); store.set({ datum: date, termin: null }); }
-  $$('.dbar').forEach(b => { b.innerHTML = p ? `<span>Dostava: <b>${p[0]}</b>, ${dayName(date).toLowerCase()} ${fmt(date)}</span><button type="button">Promijeni</button>` : '<span>Kamo i kada šaljete buket?</span><button type="button">Odaberite kvart i datum</button>'; $('button', b).onclick = openWhere; });
-  $$('.pr[data-p]').forEach(a => { const q = DB.p[a.dataset.p], t = $('.tag', a), d = p ? date : now.iso; const okS = inSeason(q, d); const okD = !q.lead || d > now.iso; a.classList.toggle('off', p ? !okS : false);
-    t.textContent = !okS ? (p ? 'Nije u sezoni' : 'Sezonski') : !okD ? 'Naručite dan ranije' : ''; // rok piše u traci iznad, oznaku nose samo iznimke
-    t.hidden = !t.textContent; });
+function initProduct() {
+  const f = $('#pf'); if (!f) return; const q = DB.p[f.dataset.p], sizes = $$('[name=velicina]', f), img = $('.pd figure img'), btn = $('button[type=submit]', f), napo = $('.napo', f);
+  const cur = () => +(sizes.find(x => x.checked)?.value || 0);
+  const show = () => { const i = cur(), now = zgNow(), d = firstOk(q, i, now); $('.cij', f).textContent = eur(q.s[i][1]); $('.kol-cvj').textContent = q.c[J][i]; const sid = $('.sid'); if (sid) sid.textContent = eur(q.s[i][1]);
+    if (!img.src.endsWith(q.f[i][1])) { if (img.srcset) img.srcset = `${q.f[i][0]} 480w, ${q.f[i][1]} 960w`; img.src = q.f[i][1]; }
+    btn.disabled = !d; napo.classList.toggle('ne', !d); napo.textContent = d ? `${T.najranije}: ${low(dayName(d, now))}, ${fmt(d)}, ${slotTxt(slotsFor(d, now, DB.D)[0])}` : T.nemaSez; };
+  sizes.forEach(x => x.onchange = show); show(); addEventListener('pageshow', show);
+  f.onsubmit = e => { e.preventDefault(); const i = cur(); store.set({ slug: f.dataset.p, size: i, addons: [] }); track('add_to_cart', { currency: 'EUR', value: q.s[i][1], items: [{ item_id: f.dataset.p, item_name: q.n.hr, price: q.s[i][1], quantity: 1 }] }); location.assign(T.narudzba); };
 }
 
-function initProduct(root) {
-  const f = $('#pf', root); if (!f) return; const q = DB.p[f.dataset.p], sizes = $$('[name=velicina]', f), qs = $('.kol-cvj', root);
-  const show = () => { const i = +(sizes.find(x => x.checked)?.value || 0); $('.cij', f).textContent = eur(q.s[i][1]); if (qs) qs.textContent = q.c[i]; $('.sid', f).textContent = eur(q.s[i][1]); };
-  sizes.forEach(x => x.onchange = show); if (sizes.length) show();
-  const s = state(), p = findPlace(s.mjesto), note = $('.napo', f), btn = $('button[type=submit]', f); const now = zgNow(), dist = p?.[1] || 'donji-grad';
-  const bad = d => !inSeason(q, d) || (q.lead && d === now.iso); if (p && bad(s.datum)) { const nx = firstOk(q, dist, now); note.textContent = nx ? `Ovaj buket možemo dostaviti najranije ${fmt(nx)}` : 'Ovaj buket trenutno nije u sezoni.'; note.hidden = false; btn.disabled = !nx; }
-  f.onsubmit = e => { e.preventDefault(); const i = +(sizes.find(x => x.checked)?.value || 0); const o = { slug: f.dataset.p, size: i, addons: [], termin: null }; if (bad(s.datum || now.iso)) o.datum = firstOk(q, dist, now); store.set(o); track('add_to_cart', { currency: 'EUR', value: q.s[i][1], items: [{ item_id: f.dataset.p, item_name: q.n, price: q.s[i][1], quantity: 1 }] }); goto('/narudzba'); };
+function initOrder() {
+  const f = $('#nf'); if (!f) return; const s = store.get(), q = DB.p[s.slug], size = q?.s[s.size] ? s.size : 0; $('.prazno').hidden = !!q; $('.ord').hidden = !q; if (!q) return;
+  const E = f.elements, sum = $('.sum'), days = $('.dani', f), other = E.drugi, errD = $('#e-datum'); let adds = new Set((s.addons || []).filter(a => DB.a.some(x => x.id === a))), date = s.datum, slot = s.termin;
+  $$('[name=dodatak]', f).forEach(x => x.checked = adds.has(x.value));
+  const now0 = zgNow(); other.min = now0.iso; other.max = addDays(now0.iso, DB.D.maxDays);
+  const free = () => date ? (okDay(q, size, date, zgNow()) ? slotsFor(date, zgNow(), DB.D) : []) : [];
+  const when = () => { const now = zgNow(); if (!date || !okDay(q, size, date, now)) date = firstOk(q, size, now);
+    const list = [0, 1, 2, 3].map(i => addDays(now.iso, i)); if (date && !list.includes(date)) list[3] = date;
+    days.innerHTML = list.map(d => `<label><input type="radio" name="dan" value="${d}" ${d === date ? 'checked' : ''} ${okDay(q, size, d, now) ? '' : 'disabled'}><span>${dayName(d, now)}<small>${fmt(d)}</small></span></label>`).join('') + `<label class="drugi"><input type="radio" name="dan" value="x"><span>${T.drugi}<small>${T.datum}</small></span></label>`;
+    times(); };
+  const times = () => { const a = free().map(x => x.join('–')); if (!a.includes(slot)) slot = a[0]; $('.termini', f).innerHTML = DB.D.slots.map(t => { const v = t.join('–'); return `<label><input type="radio" name="termin" value="${v}" ${a.includes(v) ? '' : 'disabled'} ${v === slot ? 'checked' : ''}><span>${slotTxt(t)}</span></label>`; }).join(''); };
+  const total = () => q.s[size][1] + DB.a.filter(a => adds.has(a.id)).reduce((t, a) => t + a.price, 0);
+  const sizeTxt = q.s[size][0];
+  const draw = () => { const row = (a, b, c = '') => `<div${c}><dt>${a}</dt><dd>${b}</dd></div>`; sum.innerHTML = `<div class="it"><img src="${q.f[size][0]}" alt="" width="88" height="110"><div><h3>${q.n[J]}, ${sizeTxt}</h3><a href="${q.u[J]}">${T.promijeni}</a></div></div><dl>${row(T.buket, eur(q.s[size][1]))}${DB.a.filter(a => adds.has(a.id)).map(a => row(a.n[J], eur(a.price))).join('')}${row(T.dostava, T.ukljucena)}${date && slot ? row(T.stize, `${low(dayName(date))} ${fmt(date)}, ${slotTxt(slot.split('–').map(Number))}`) : ''}${row(T.ukupno, eur(total()), ' class="uk"')}</dl><p class="mut">${T.pdv}</p>`; $('.plati', f).textContent = `${T.plati} ${eur(total())}`; };
+  const save = () => store.set({ addons: [...adds], datum: date, termin: slot });
+  when(); draw(); track('begin_checkout', { currency: 'EUR', value: total() });
+  other.addEventListener('change', () => { if (!other.value) return; if (okDay(q, size, other.value, zgNow())) { date = other.value; errD.textContent = ''; other.hidden = true; when(); draw(); save(); } else { const n = firstOk(q, size, zgNow()); errD.textContent = `${T.nemaDana} ${fmt(n)}`; } });
+  f.addEventListener('input', e => { const x = e.target; if (x.name === 'dan') { if (x.value === 'x') { other.hidden = false; other.focus(); try { other.showPicker(); } catch {} return; } date = x.value; other.hidden = true; errD.textContent = ''; times(); }
+    if (x.name === 'termin') slot = x.value; if (x.name === 'dodatak') adds = new Set($$('[name=dodatak]:checked', f).map(y => y.value)); if (x.name === 'kartica') $('.cnt', f).textContent = `${x.value.length}/200`;
+    const er = x.name && x !== other && $('#e-' + x.name); if (er) { er.textContent = ''; x.removeAttribute('aria-invalid'); } save(); draw(); });
+  const phone = v => v.replace(/[^\d]/g, '').length >= 8;
+  const rules = { adresa: v => !/\d/.test(v) || v.trim().length < 5 ? T.e.adresa : izvanZagreba(v) ? T.e.izvan : '', ime: v => v.trim().length > 1 ? '' : T.e.ime, tel: v => phone(v) ? '' : T.e.tel, mojtel: v => phone(v) && (!EN || /^\s*(\+|00)/.test(v)) ? '' : T.e.mojtel, mail: v => /^\S+@\S+\.\S+$/.test(v.trim()) ? '' : T.e.mail };
+  f.onsubmit = async e => { e.preventDefault(); let first = null; if (!free().some(x => x.join('–') === slot)) { when(); draw(); first = $('.dani input:checked', f); errD.textContent = `${T.nemaDana} ${date ? fmt(date) : ''}`; }
+    for (const [k, fn] of Object.entries(rules)) { const m = fn(E[k].value); $('#e-' + k).textContent = m; if (m) { E[k].setAttribute('aria-invalid', 'true'); first ??= E[k]; } else E[k].removeAttribute('aria-invalid'); } if (first) { first.focus(); return; }
+    const o = { jezik: J, slug: s.slug, size, addons: [...adds], datum: date, termin: slot }; for (const k of ['ime', 'tel', 'adresa', 'kartica', 'mojtel', 'mail', 'napomena']) o[k] = E[k].value.trim();
+    const b = $('.plati', f), old = b.textContent; b.disabled = true; b.textContent = T.otvaramo; $('#e-slanje').textContent = '';
+    try { const r = await fetch('/api/narudzba', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }), j = await r.json().catch(() => ({})); if (r.ok && j.url) { store.set({ zadnja: { total: total(), slug: o.slug } }); location.assign(j.url); return; } if (r.status === 400) { $('#e-slanje').textContent = j.greska || T.provjeri; b.disabled = false; b.textContent = old; return; } } catch {}
+    done(o); };
+  // Bez Stripea narudžbu preuzima WhatsApp, a poruka uvijek stiže na hrvatskom nazivu buketa.
+  function done(o) { const w = T.w, t = [w[0], `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, o.addons.length && `${w[1]}: ${DB.a.filter(a => adds.has(a.id)).map(a => a.n[J]).join(', ')}`, `${T.ukupno}: ${eur(total())}`, `${T.dostava}: ${fmt(o.datum)}, ${slotTxt(o.termin.split('–').map(Number))}`, `${w[2]}: ${o.ime}, ${o.adresa}, ${o.tel}`, `${w[3]}: ${o.kartica || `(${w[4]})`}`, `${w[5]}: ${o.mojtel}, ${o.mail}`, o.napomena && `${w[6]}: ${o.napomena}`].filter(Boolean).join('\n');
+    const el = $('.gotovo'); $('.ord').hidden = true; el.hidden = false; $('h1', el).textContent = T.neradi; $('.opis', el).textContent = T.neradi2; $('pre', el).textContent = t; $('a.btn', el).href = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; scrollTo(0, 0); }
 }
-const firstOk = (q, dist, now) => { for (let i = q.lead ? 1 : 0; i <= DB.D.maxDays; i++) { const d = addDays(now.iso, i); if (inSeason(q, d) && slotsFor(d, dist, now, DB.D).length) return d; } return null; };
 
-function initOrder(root) {
-  const f = $('#nf', root); if (!f) return; const s = state(), q = DB.p[s.slug]; $('.prazno', root).hidden = !!q; $('.ord', root).hidden = !q; if (!q) return;
-  const E = f.elements, sum = $('.sum', root), now = zgNow(); let adds = new Set(s.addons || []);
-  const pl = findPlace(s.mjesto); if (pl) E.mjesto.value = pl[0];
-  const place = () => findPlace(E.mjesto.value);
-  const okDay = d => inSeason(q, d) && !(q.lead && d === now.iso);
-  E.datum.min = now.iso; E.datum.max = addDays(now.iso, DB.D.maxDays); E.datum.value = s.datum && s.datum >= now.iso ? s.datum : firstOk(q, pl?.[1], now) || '';
-  $$('[name=dodatak]', f).forEach(x => x.checked = adds.has(x.value)); for (const k of ['ime', 'tel', 'adresa', 'kartica', 'mojtel', 'mail', 'napomena']) if (mem[k]) E[k].value = mem[k];
-  const slots = () => { const d = E.datum.value, p = place(), a = okDay(d) ? slotsFor(d, p?.[1], zgNow(), DB.D) : [], cur = f.querySelector('[name=termin]:checked')?.value || s.termin; $('.termini', f).innerHTML = DB.D.slots.map(t => { const v = t.join('–'), on = a.some(x => x[0] === t[0]); return `<label><input type="radio" name="termin" value="${v}" ${on ? '' : 'disabled'} ${on && v === cur ? 'checked' : ''}><span>${v} h</span></label>`; }).join(''); if (!f.querySelector('[name=termin]:checked')) { const x = f.querySelector('[name=termin]:not(:disabled)'); if (x) x.checked = true; } $('#e-datum').textContent = d && !a.length ? (okDay(d) ? 'Taj dan više nema slobodnih termina. Odaberite drugi datum.' : 'Ovaj buket taj dan nije dostupan. Odaberite drugi datum.') : ''; };
-  const total = () => q.s[s.size || 0][1] + DB.a.filter(a => adds.has(a.id)).reduce((t, a) => t + a.price, 0);
-  const draw = () => { const z = q.s[s.size || 0], d = E.datum.value, p = place(); sum.innerHTML = `<div class="it"><img src="${q.f}" alt="" width="92" height="115"><div><h3>${q.n}${z[0] ? ', ' + z[0] : ''}</h3><a href="/buket/${s.slug}">Promijeni buket</a></div></div><dl><div><dt>Buket</dt><dd>${eur(z[1])}</dd></div>${DB.a.filter(a => adds.has(a.id)).map(a => `<div><dt>${a.name}</dt><dd>${eur(a.price)}</dd></div>`).join('')}<div><dt>Dostava${p ? ', ' + p[0] : ''}</dt><dd>uključena</dd></div>${d ? `<div><dt>Stiže</dt><dd>${dayName(d).toLowerCase()} ${fmt(d)}${f.querySelector('[name=termin]:checked') ? ', ' + f.querySelector('[name=termin]:checked').value + ' h' : ''}</dd></div>` : ''}<div class="uk"><dt>Ukupno</dt><dd>${eur(total())}</dd></div></dl><p class="mut" style="margin:0">PDV je uključen. Nema dodatnih troškova.</p>`; $('.plati', f).textContent = `Plati ${eur(total())}`; };
-  slots(); draw(); track('begin_checkout', { currency: 'EUR', value: total() });
-  f.addEventListener('input', e => { if (e.target.name === 'dodatak') adds = new Set($$('[name=dodatak]:checked', f).map(x => x.value)); if (e.target.name === 'datum' || e.target.name === 'mjesto') slots(); if (e.target.name === 'kartica') $('.cnt', f).textContent = `${e.target.value.length}/200`; if (e.target.name) { const er = $('#e-' + e.target.name); if (er && e.target.name !== 'datum') er.textContent = ''; e.target.removeAttribute('aria-invalid'); }
-    for (const k of ['ime', 'tel', 'adresa', 'kartica', 'mojtel', 'mail', 'napomena']) mem[k] = E[k].value; store.set({ addons: [...adds], datum: E.datum.value, ...(place() ? { mjesto: place()[0] } : {}), termin: f.querySelector('[name=termin]:checked')?.value }); stripPersonal(); draw(); });
-  const phone = v => v.replace(/[^\d+]/g, '').length >= 8;
-  const rules = { mjesto: () => place() ? '' : 'Odaberite kvart s popisa.', ime: v => v.trim().length > 1 ? '' : 'Upišite ime primatelja.', adresa: v => /\d/.test(v) && v.trim().length > 4 ? '' : 'Upišite ulicu i kućni broj.', tel: v => phone(v) ? '' : 'Upišite broj na koji dostavljač može nazvati.', mojtel: v => phone(v) ? '' : 'Upišite svoj broj telefona.', mail: v => /^\S+@\S+\.\S+$/.test(v) ? '' : 'Upišite ispravnu e-mail adresu.' };
-  f.onsubmit = async e => { e.preventDefault(); slots(); let first = null; for (const [k, fn] of Object.entries(rules)) { const m = fn(E[k].value); $('#e-' + k).textContent = m; E[k].toggleAttribute('aria-invalid', !!m); if (m) { E[k].setAttribute('aria-invalid', 'true'); first ??= E[k]; } } if (!f.querySelector('[name=termin]:checked')) first ??= E.datum; if (first) { first.focus(); return; }
-    const o = { slug: s.slug, size: s.size || 0, addons: [...adds], mjesto: place()[0], datum: E.datum.value, termin: f.querySelector('[name=termin]:checked').value, ime: E.ime.value.trim(), tel: E.tel.value.trim(), adresa: E.adresa.value.trim(), kartica: E.kartica.value.trim(), mojtel: E.mojtel.value.trim(), mail: E.mail.value.trim(), napomena: E.napomena.value.trim() };
-    const b = $('.plati', f), old = b.textContent; b.disabled = true; b.textContent = 'Otvaramo plaćanje…'; $('#e-slanje').textContent = '';
-    if (window.__pregled) { showDone(root, o, true); return; }
-    try { const r = await fetch('/api/narudzba', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }), j = await r.json().catch(() => ({})); if (r.ok && j.url) { store.set({ zadnja: { total: total(), slug: o.slug } }); location.assign(j.url); return; } if (r.status === 400) { $('#e-slanje').textContent = j.greska || 'Provjerite podatke.'; b.disabled = false; b.textContent = old; return; } } catch {}
-    showDone(root, o, false); };
-  function showDone(root, o, demo) { const t = `Narudžba s weba\nBuket: ${q.n}${q.s[o.size][0] ? ' ' + q.s[o.size][0] : ''}${o.addons.length ? '\nDodaci: ' + DB.a.filter(a => adds.has(a.id)).map(a => a.name).join(', ') : ''}\nUkupno: ${eur(total())}\nDostava: ${fmt(o.datum)} ${o.termin} h, ${o.mjesto}\nPrima: ${o.ime}, ${o.adresa}, ${o.tel}\nKartica: ${o.kartica || '(prazna)'}\nNaručuje: ${o.mojtel}, ${o.mail}${o.napomena ? '\nNapomena: ' + o.napomena : ''}`;
-    const el = $('.gotovo', root); $('.ord', root).hidden = true; el.hidden = false; $('h1', el).textContent = demo ? 'Ovdje kupac plaća' : 'Kartično plaćanje trenutno ne radi'; $('.opis', el).textContent = demo ? 'Ovo je pregled weba, pa narudžba nije poslana. Na pravom webu otvara se kartično plaćanje, a ovako izgleda poruka koju ti dobivaš:' : 'Vaša narudžba još nije poslana. Pošaljite je jednim dodirom preko WhatsAppa, a mi ćemo potvrditi termin i način plaćanja.'; $('pre', el).textContent = t; $('a.btn', el).href = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; scrollTo(0, 0); }
+function initThanks() { if (!$('[data-hvala]')) return; const z = store.get().zadnja, id = new URLSearchParams(location.search).get('id'); if (z && id) { track('purchase', { transaction_id: id, currency: 'EUR', value: z.total, items: [{ item_id: z.slug, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: z.total, currency: 'EUR', transaction_id: id }); store.set({ zadnja: null, slug: null, addons: [] }); } }
+
+/* Kolačići: Googleova oznaka se uopće ne učitava dok je posjetitelj ne dopusti. */
+const izbor = { get() { try { const x = JSON.parse(localStorage.getItem('kolacici')); return x && x.v === 1 && Date.now() - x.kada < 182 * 864e5 ? x : null; } catch { return null; } }, set(stat, mark) { const x = { v: 1, kada: Date.now(), stat, mark }; try { localStorage.setItem('kolacici', JSON.stringify(x)); } catch {} return x; } };
+function primijeni(x) {
+  const g = b => b ? 'granted' : 'denied', c = { analytics_storage: g(x?.stat), ad_storage: g(x?.mark), ad_user_data: g(x?.mark), ad_personalization: g(x?.mark) };
+  if (!DB.tag) return;
+  if (window.gtag) gtag('consent', 'update', c);
+  else if (x?.stat || x?.mark) { window.dataLayer = []; window.gtag = function () { dataLayer.push(arguments); }; gtag('consent', 'default', c); gtag('js', new Date()); gtag('config', DB.tag); const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + DB.tag; document.head.append(s); }
+  if (!x?.stat || !x?.mark) document.cookie.split(';').map(k => k.split('=')[0].trim()).filter(k => (!x?.stat && /^_ga/.test(k)) || (!x?.mark && /^_gcl/.test(k))).forEach(k => { for (const d of ['', `;domain=.${location.hostname}`]) document.cookie = `${k}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/${d}`; });
 }
-/* Osobni podaci primatelja ostaju samo u memoriji stranice, ne u localStorageu. */
-function stripPersonal() { try { const o = JSON.parse(localStorage.getItem('buket')) || {}; for (const k of ['ime', 'tel', 'adresa', 'kartica', 'mojtel', 'mail', 'napomena']) delete o[k]; localStorage.setItem('buket', JSON.stringify(o)); } catch {} }
+function initConsent() {
+  const k = $('.kol'), stat = $('#k-stat'), mark = $('#k-mark'), tabs = $$('[role=tab]', k), x = $('.kx', k);
+  const tab = i => tabs.forEach((t, j) => { t.setAttribute('aria-selected', i === j); t.tabIndex = i === j ? 0 : -1; $('#kp' + j).hidden = i !== j; });
+  tabs.forEach((t, i) => { t.onclick = () => tab(i); t.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = (i + d + 3) % 3; tab(n); tabs[n].focus(); } }; });
+  const open = (i, again) => { const c = izbor.get(); stat.checked = !!c?.stat; mark.checked = !!c?.mark; x.hidden = !c; tab(i); k.hidden = false; if (again) k.focus(); };
+  const close = () => { k.hidden = true; };
+  $$('.kn button', k).forEach(b => b.onclick = () => { const v = b.value; primijeni(izbor.set(v === 'sve' || (v === 'neke' && stat.checked), v === 'sve' || (v === 'neke' && mark.checked))); close(); });
+  x.onclick = close; k.addEventListener('keydown', e => { if (e.key === 'Escape' && izbor.get()) close(); });
+  document.addEventListener('click', e => { if (e.target.closest('[data-kolacici]')) open(1, true); });
+  const c = izbor.get(); if (c) primijeni(c); else open(0);
+}
 
-function initThanks(root) { if (!$('[data-hvala]', root)) return; const z = state().zadnja, id = new URLSearchParams(location.search).get('id'); if (z && id) { track('purchase', { transaction_id: id, currency: 'EUR', value: z.total, items: [{ item_id: z.slug, quantity: 1 }] }); if (window.gtag && DB.ads) gtag('event', 'conversion', { send_to: DB.ads, value: z.total, currency: 'EUR', transaction_id: id }); store.set({ zadnja: null, slug: null, addons: [] }); } }
-
-function initConsent() { const k = $('.kol'); if (!k) return; let v; try { v = localStorage.getItem('kolacici'); } catch {} if (v) return; k.hidden = false; $$('button', k).forEach(b => b.onclick = () => { try { localStorage.setItem('kolacici', b.value); } catch {} if (b.value === 'da') gtag('consent', 'update', { ad_storage: 'granted', analytics_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' }); k.hidden = true; }); }
-
-function boot() { const m = $('main'); $$('.gdje', document).forEach(b => { if (!b.dataset.on) { b.dataset.on = 1; initWhere(b); } }); initBars(); initProduct(m); initOrder(m); initThanks(m); const mt = $('#mt'); if (mt) mt.checked = false; }
 document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a) return; if (a.href.includes('wa.me')) track('klik_whatsapp'); if (a.href.startsWith('tel:')) track('klik_telefon'); });
-boot(); initConsent();
+initConsent(); initTags(); initProduct(); initOrder(); initThanks();

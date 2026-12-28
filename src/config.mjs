@@ -14,11 +14,11 @@ export const SITE = {
 };
 export const DELIVERY = {
   sunday: true,                      // potvrditi s knjigovođom prije objave
-  slots: [[8, 12], [12, 16], [16, 20]],
-  cutoff: 14, cutoffSunday: 12,      // rok za isti dan
-  cutoffBy: { sesvete: 12, brezovica: 12, podsljeme: 12 }, // rubne četvrti
+  slots: [[8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [18, 20]], // termini od dva sata
+  cutoff: 14, cutoffSunday: 12,      // rok za isti dan, jednak u cijelom Zagrebu
   closed: ['2026-12-25', '2026-12-26', '2027-01-01', '2027-03-28', '2027-12-25'],
   preorderOnly: ['2027-02-14', '2027-03-08', '2027-05-09'], // bez narudžbe isti dan
   maxDays: 90,
 };
-export const WAVE = +(process.env?.VAL || 1); // VAL=2 gradi i ostale kvartove; prije toga im upiši vlastiti tekst
+export const WAVE = +(process.env?.VAL ?? 0); // 0 = samo stranice 17 gradskih četvrti; 1 i 2 grade i stranice manjih kvartova
+export const CETVRTI = true;                  // false miče i stranice četvrti i poveznicu u podnožju
