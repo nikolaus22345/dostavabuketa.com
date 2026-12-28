@@ -82,3 +82,10 @@ function initConsent() {
 
 document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a) return; if (a.href.includes('wa.me')) track('klik_whatsapp'); if (a.href.startsWith('tel:')) track('klik_telefon'); });
 initConsent(); initTags(); initProduct(); initOrder(); initThanks();
+// WhatsApp gumb: oznaka nestaje nakon prvog klika, a na mobitelu se gumb skloni dok se bira veličina
+const wa = $('.wa');
+if (wa) {
+  try { if (sessionStorage.getItem('wa')) wa.classList.add('bio'); } catch {}
+  wa.addEventListener('click', () => { wa.classList.add('bio'); try { sessionStorage.setItem('wa', '1'); } catch {} });
+  const forma = $('.pd form'); if (forma) new IntersectionObserver(e => wa.classList.toggle('skrij', e.at(-1).isIntersecting)).observe(forma);
+}
