@@ -19,6 +19,7 @@ function initProduct() {
     if (!img.src.endsWith(q.f[i][1])) { if (img.srcset) img.srcset = `${q.f[i][0]} 480w, ${q.f[i][1]} 960w`; img.src = q.f[i][1]; }
     btn.disabled = !d; napo.classList.toggle('ne', !d); napo.textContent = d ? `${T.najranije}: ${low(dayName(d, now))}, ${fmt(d)}` : T.nemaSez; };
   sizes.forEach(x => x.onchange = show); show(); addEventListener('pageshow', show);
+  track('view_item', { currency: 'EUR', value: q.s[cur()][1], items: [{ item_id: f.dataset.p, item_name: q.n.hr, price: q.s[cur()][1], quantity: 1 }] });
   f.onsubmit = e => { e.preventDefault(); const i = cur(); store.set({ slug: f.dataset.p, size: i }); track('add_to_cart', { currency: 'EUR', value: q.s[i][1], items: [{ item_id: f.dataset.p, item_name: q.n.hr, price: q.s[i][1], quantity: 1 }] }); location.assign(T.narudzba); };
 }
 
@@ -36,7 +37,7 @@ function initOrder() {
   const kuca = x => { const k = E[x + 'kat'], je = E[x + 'kuca'].checked; k.disabled = je; if (je) { k.value = ''; ocisti(k); } };
   const ocisti = x => { const er = $('#e-' + x.name); if (er) er.textContent = ''; x.removeAttribute('aria-invalid'); };
   const kart = () => { $('.kart', f).hidden = !E.zelikart.checked; if (!E.zelikart.checked) ocisti(E.kartica); };
-  when(); kart(); draw(); tko(); kuca('p'); kuca('n'); track('begin_checkout', { currency: 'EUR', value: cijena() });
+  when(); kart(); draw(); tko(); kuca('p'); kuca('n'); track('begin_checkout', { currency: 'EUR', value: cijena(), items: [{ item_id: s.slug, item_name: q.n.hr, price: cijenaB, quantity: 1 }] });
   other.addEventListener('change', () => { if (!other.value) return; if (okDay(q, size, other.value, zgNow())) { date = other.value; errD.textContent = ''; other.hidden = true; when(); draw(); store.set({ datum: date }); } else { const n = firstOk(q, size, zgNow()); errD.textContent = n ? `${T.nemaDana} ${T.najblizi} ${fmt(n)}` : T.nemaDana; } });
   f.addEventListener('input', e => { const x = e.target; if (x === other) return;
     if (x.name === 'dan') { if (x.value === 'x') { other.hidden = false; other.focus(); try { other.showPicker(); } catch {} return; } date = x.value; other.hidden = true; errD.textContent = ''; store.set({ datum: date }); draw(); }
@@ -61,7 +62,8 @@ function initOrder() {
   // Ako e-mail ne prođe, kupac to vidi i istu narudžbu može poslati preko WhatsAppa.
   function rezerva(o, nejasno) { const w = T.w, tkoJe = x => `${x.ime}, ${x.ulica} ${x.broj}, ${x.kat || w.kuca}, ${x.tel}`;
     const t = [`${w.nova} ${br}`, o.anon && w.anon, `${T.buket}: ${q.n[J]}${EN ? ` (${q.n.hr})` : ''}, ${sizeTxt}`, `${T.dostava}: ${low(dayName(date))} ${fmt(date)}`, `${T.ukupno}: ${eur(cijena())}, ${T.gotovina}`, `${o.n ? w.prima : w.sebi}: ${tkoJe(o.p)}`, o.n && `${w.novac}: ${tkoJe(o.n)}`, `${w.kartica}: ${o.kartica || `(${w.prazna})`}`].filter(Boolean).join('\n');
-    const el = kraj(nejasno ? T.nejasno : T.nije, nejasno ? T.nejasno2 : T.nije2); $('.hitno', el).hidden = true; $('pre', el).textContent = t; $('.cta .btn', el).href = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; }
+    const el = kraj(nejasno ? T.nejasno : T.nije, nejasno ? T.nejasno2 : T.nije2); $('.hitno', el).hidden = true; $('pre', el).textContent = t; // Tekst s osobnim podacima nije u href-u, jer Analytics bilježi adrese kliknutih vanjskih poveznica.
+    const g = $('.cta .btn', el); g.href = `https://wa.me/${DB.wa}`; g.onclick = e => { e.preventDefault(); const u = `https://wa.me/${DB.wa}?text=${encodeURIComponent(t)}`; const n = window.open(u, '_blank'); if (n) n.opener = null; else location.assign(u); }; }
 }
 
 /* Kolačići: Googleova oznaka se uopće ne učitava dok je posjetitelj ne dopusti. */

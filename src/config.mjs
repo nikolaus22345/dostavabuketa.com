@@ -7,7 +7,8 @@ export const SITE = {
   email: null,
   company: null, oib: null, address: null, iban: null, register: null, // podaci tvrtke ili obrta
   hours: 'svaki dan od 8 do 20 h',
-  gtag: null, adsPurchase: null,     // npr. 'AW-123456789' i 'AW-123456789/AbCdEf'
+  gtag: null,                        // ID mjerenja iz Google Analyticsa, 'G-...'. Google Ads konverzije uvozi iz Analyticsa.
+  adsPurchase: null,                 // ostaje null dok se kupnja uvozi iz Analyticsa, inače se broji dvaput
   searchConsole: null,
   introduced: '2027-01-18',          // datum uvođenja cijena, uz sidrenu cijenu
   photos: 'primjer',                 // slike iz public/foto/studio (izrađene AI-jem, označene na webu). true kad u public/foto/<slug>.jpg stoje vaše fotografije
